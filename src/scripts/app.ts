@@ -1,6 +1,8 @@
 // Tarayıcıda çalışan kod: filtreler, sıralama, yan liste, tablo ve harita.
 // Akış: kullanıcı bir şeye basar → durum (state) değişir → render() ekranı yeniden çizer.
-import { Map as MapLibre, Popup, NavigationControl, LngLatBounds, type GeoJSONSource } from 'maplibre-gl';
+import { Map as MapLibre, Popup, NavigationControl, LngLatBounds, setWorkerUrl, type GeoJSONSource } from 'maplibre-gl';
+// MapLibre harita parçalarını ayrı bir "worker" dosyasında işler. Vite'ın bu dosyayı paketleyip doğru adresini vermesini istiyoruz.
+import mapWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { FeatureCollection } from 'geojson';
 
@@ -153,6 +155,7 @@ const isDark = matchMedia('(prefers-color-scheme: dark)').matches;
 const STYLE = `https://tiles.openfreemap.org/styles/${isDark ? 'dark' : 'positron'}`;
 
 function initMap() {
+  setWorkerUrl(mapWorkerUrl);
   map = new MapLibre({ container: 'map', style: STYLE, center: [28.98, 41.03], zoom: 10, attributionControl: { compact: true } });
   map.addControl(new NavigationControl({ showCompass: false }), 'top-right');
   // Koyu harita stili açılmazsa açık stile geri dön
