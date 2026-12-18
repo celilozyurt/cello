@@ -1,0 +1,110 @@
+[
+ {
+  "id": "kebap",
+  "name": "Kebap & Ocakbaşı",
+  "color": "#c62828",
+  "grp": "yemek"
+ },
+ {
+  "id": "doner",
+  "name": "Döner & Dürüm",
+  "color": "#e65100",
+  "grp": "yemek"
+ },
+ {
+  "id": "pide",
+  "name": "Pide & Lahmacun",
+  "color": "#b8860b",
+  "grp": "yemek"
+ },
+ {
+  "id": "kofte",
+  "name": "Köfte",
+  "color": "#6d4c41",
+  "grp": "yemek"
+ },
+ {
+  "id": "ciger",
+  "name": "Ciğer & Kokoreç",
+  "color": "#880e4f",
+  "grp": "yemek"
+ },
+ {
+  "id": "burger",
+  "name": "Hamburger",
+  "color": "#f9a825",
+  "grp": "yemek"
+ },
+ {
+  "id": "pizza",
+  "name": "Pizza & İtalyan",
+  "color": "#2e7d32",
+  "grp": "yemek"
+ },
+ {
+  "id": "balik",
+  "name": "Balık",
+  "color": "#0277bd",
+  "grp": "yemek"
+ },
+ {
+  "id": "et",
+  "name": "Et & Mangal",
+  "color": "#4e342e",
+  "grp": "yemek"
+ },
+ {
+  "id": "esnaf",
+  "name": "Esnaf Lokantası & Ev Yemekleri",
+  "color": "#546e7a",
+  "grp": "yemek"
+ },
+ {
+  "id": "kahvalti",
+  "name": "Kahvaltı",
+  "color": "#ef6c00",
+  "grp": "yemek"
+ },
+ {
+  "id": "sokak",
+  "name": "Sokak Lezzetleri & Büfe",
+  "color": "#7b1fa2",
+  "grp": "yemek"
+ },
+ {
+  "id": "tatli",
+  "name": "Tatlı & Dondurma",
+  "color": "#d81b60",
+  "grp": "yemek"
+ },
+ {
+  "id": "kafe",
+  "name": "Kafe & Fırın",
+  "color": "#8d6e63",
+  "grp": "yemek"
+ },
+ {
+  "id": "dunya",
+  "name": "Dünya Mutfağı",
+  "color": "#00897b",
+  "grp": "yemek"
+ },
+ {
+  "id": "meze",
+  "name": "Meze & Zeytinyağlı",
+  "color": "#6a8f2a",
+  "grp": "yemek"
+ },
+ {
+  "id": "tesis",
+  "name": "Sosyal Tesisler",
+  "color": "#1565c0",
+  "grp": "tesis"
+ },
+ {
+  "id": "gezi",
+  "name": "Gezilecek Yerler",
+  "color": "#388e3c",
+  "grp": "gezi"
+ }
+]
