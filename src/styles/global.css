@@ -68,8 +68,10 @@ html[data-theme="light"] {
   .seal::before { content: ""; @apply block size-[20px] shrink-0 bg-contain bg-center bg-no-repeat; background-image: var(--mark); }
 
   /* Üst menüdeki bölüm düğmeleri (Cellocation Noktaları, Sosyal Tesisler, Gezi Rotaları) */
-  .sec { @apply relative flex h-12 shrink-0 items-center px-1 font-display text-[14.5px] font-semibold whitespace-nowrap text-mute transition-colors hover:text-ink lg:h-[88px] lg:text-[15px]; }
-  .sec[aria-current="true"] { @apply text-ink; }
+  .sec { @apply relative flex h-12 shrink-0 items-center px-1 font-display text-[14.5px] font-semibold whitespace-nowrap text-mute transition-colors hover:text-ink lg:h-[104px] lg:text-[15px]; }
+  .sec[aria-current="true"], .sec[aria-expanded="true"] { @apply text-ink; }
+  /* Keşfet menüsündeki satırlar */
+  .xitem { @apply flex w-full items-center gap-3.5 rounded-xl px-3 py-3 text-left transition-colors hover:bg-surface-2 aria-[current=true]:bg-surface-2; }
 
   /* Map / List geçiş düğmeleri: seçili olanın altındaki zemin kayar */
   .view { @apply relative z-10 inline-flex min-h-9 items-center gap-1.5 rounded-full px-4 font-display text-[13px] font-semibold text-mute no-underline transition-colors hover:text-ink; }

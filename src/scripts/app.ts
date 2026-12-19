@@ -64,7 +64,11 @@ const current = () => sortPlaces(filterPlaces(PLACES, S, catById), S.sort, S.dir
 // ---------- Filtre çubuğu ----------
 function renderFilters() {
   // Üst menüdeki bölümler
-  for (const b of document.querySelectorAll<HTMLButtonElement>('#sections [data-grp]')) b.setAttribute('aria-current', String(b.dataset.grp === S.grp));
+  for (const b of document.querySelectorAll<HTMLButtonElement>('#sections [data-grp], #explorePop [data-grp]')) b.setAttribute('aria-current', String(b.dataset.grp === S.grp));
+  // Keşfet'ten bir bölüm seçiliyse düğmede onun adı yazar
+  const sub = S.grp === 'tesis' || S.grp === 'gezi';
+  $('exploreBtn').setAttribute('aria-current', String(sub));
+  $('exploreTx').textContent = sub ? GROUP_TITLE[S.grp] : 'Keşfet';
 
   const inGrp = (p: Place) => S.grp === 'hepsi' || catById.get(p.cat)?.grp === S.grp;
 
@@ -119,6 +123,22 @@ function openCats() {
   } else { pop.style.top = ''; pop.style.left = ''; }
   pop.classList.remove('rise'); void pop.offsetWidth; pop.classList.add('rise');
 }
+// ---------- Keşfet menüsü ----------
+function openExplore() {
+  const pop = $('explorePop');
+  pop.hidden = false; $('catScrim').hidden = false;
+  $('exploreBtn').setAttribute('aria-expanded', 'true');
+  const r = $('exploreBtn').getBoundingClientRect();
+  pop.style.top = `${r.bottom + 6}px`;
+  pop.style.left = `${Math.max(16, Math.min(r.left, innerWidth - pop.offsetWidth - 16))}px`;
+  pop.classList.remove('rise'); void pop.offsetWidth; pop.classList.add('rise');
+}
+function closeExplore() {
+  if ($('explorePop').hidden) return;
+  $('explorePop').hidden = true; $('catScrim').hidden = true;
+  $('exploreBtn').setAttribute('aria-expanded', 'false');
+}
+
 function closeCats() {
   if ($('catPop').hidden) return;
   $('catPop').hidden = true; $('catScrim').hidden = true;
@@ -385,7 +405,7 @@ function setFull(on: boolean) {
 // ---------- Sekmeler ve geçiş animasyonu ----------
 /** Bölüm çizgisini ve Map/List zeminini seçili düğmenin altına kaydırır */
 function moveTabIndicator() {
-  const sec = document.querySelector<HTMLElement>(`#sections [data-grp="${S.grp}"]`);
+  const sec = S.grp === 'yemek' ? document.querySelector<HTMLElement>('#sections [data-grp="yemek"]') : $('exploreBtn');
   const si = $('secInd');
   if (sec) { si.style.width = `${sec.offsetWidth}px`; si.style.transform = `translateX(${sec.offsetLeft}px)`; }
   const v = location.hash === '#list' ? $('tList') : $('tMap');
@@ -436,12 +456,14 @@ for (const t of [$('tMap'), $('tList')]) t.addEventListener('click', (e) => { e.
 addEventListener('popstate', routeWithTransition);
 $<HTMLSelectElement>('il').addEventListener('change', (e) => { S.il = (e.target as HTMLSelectElement).value; S.ilce = ''; fitNext = true; render(); });
 $<HTMLSelectElement>('ilce').addEventListener('change', (e) => { S.ilce = (e.target as HTMLSelectElement).value; fitNext = true; render(); });
-for (const b of document.querySelectorAll<HTMLButtonElement>('#sections [data-grp]')) b.addEventListener('click', () => {
+for (const b of document.querySelectorAll<HTMLButtonElement>('#sections [data-grp], #explorePop [data-grp]')) b.addEventListener('click', () => {
+  closeExplore();
   S.grp = b.dataset.grp as Group; S.cats.clear(); fitNext = true; deselect(); render(); moveTabIndicator();
   b.scrollIntoView({ inline: 'nearest', block: 'nearest' });
 });
 $('catBtn').addEventListener('click', () => ($('catPop').hidden ? openCats() : closeCats()));
-$('catScrim').addEventListener('click', closeCats);
+$('catScrim').addEventListener('click', () => { closeCats(); closeExplore(); });
+$('exploreBtn').addEventListener('click', () => ($('explorePop').hidden ? openExplore() : closeExplore()));
 $('catClear').addEventListener('click', () => { S.cats.clear(); fitNext = true; render(); });
 $<HTMLSelectElement>('sort').addEventListener('change', (e) => { S.sort = (e.target as HTMLSelectElement).value as SortKey; S.dir = defaultDir(S.sort); render(); });
 let qt: number | undefined;
@@ -452,9 +474,9 @@ $('tog').addEventListener('click', () => setFull(!$('vMap').classList.contains('
 $('listBtn').addEventListener('click', openDrawer);
 $('sideX').addEventListener('click', closeDrawer);
 $('scrim').addEventListener('click', closeDrawer);
-addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeCats(); closeDrawer(); deselect(); } });
+addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeCats(); closeExplore(); closeDrawer(); deselect(); } });
 new ResizeObserver(measureHeader).observe($('filters'));
-addEventListener('resize', () => { measureHeader(); moveTabIndicator(); closeCats(); });
+addEventListener('resize', () => { measureHeader(); moveTabIndicator(); closeCats(); closeExplore(); });
 
 // ---------- Başlangıç ----------
 if (!['#map', '#list'].includes(location.hash)) history.replaceState(null, '', location.hash === '#liste' ? '#list' : '#map');

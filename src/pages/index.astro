@@ -31,16 +31,19 @@ const sorts: [string, string][] = [
   <!-- ===== Üst kısım: logo, bölümler, tema düğmesi ===== -->
   <header id="top" class="border-b border-line bg-bg">
     <div class="mx-auto grid max-w-[1440px] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-6 px-4 sm:px-8 max-lg:grid-cols-[minmax(0,1fr)_auto]">
-      <a href="#map" class="flex h-[68px] items-center gap-3 text-ink no-underline lg:h-[88px]" aria-label="Cellocation ana sayfa">
-        <img src={`${base}/brand/mark-128.png`} srcset={`${base}/brand/mark-128.png 1x, ${base}/brand/mark-256.png 2x`} alt="" width="48" height="48" class="size-11 transition-transform duration-300 ease-out hover:scale-105 lg:size-12" />
-        <span lang="en" class="font-display text-[18px] leading-none font-extrabold tracking-[.16em] uppercase lg:text-[21px]">Cellocation</span>
+      <a href="#map" class="flex h-[76px] items-center gap-3 text-ink no-underline lg:h-[104px]" aria-label="Cellocation ana sayfa">
+        <img src={`${base}/brand/mark-128.png`} srcset={`${base}/brand/mark-128.png 1x, ${base}/brand/mark-256.png 2x`} alt="" width="48" height="48" class="size-12 transition-transform duration-300 ease-out hover:scale-105 lg:size-[54px]" />
+        <span lang="en" class="font-display text-[18px] leading-none font-extrabold tracking-[.16em] uppercase lg:text-[22px]">Cellocation</span>
       </a>
 
       <!-- Bölümler (Michelin'deki Restoranlar / Oteller menüsü gibi). Altındaki mavi çizgi seçilene kayar. -->
       <nav id="sections" class="relative flex h-full items-stretch justify-center gap-10 max-lg:order-3 max-lg:col-span-2 max-lg:-mx-4 max-lg:justify-start max-lg:gap-7 max-lg:overflow-x-auto max-lg:border-t max-lg:border-line max-lg:px-4 sm:max-lg:-mx-8 sm:max-lg:px-8" aria-label="Bölümler">
         <button type="button" data-grp="yemek" class="sec"><span class="max-sm:hidden">Cellocation&nbsp;</span>Noktaları</button>
-        <button type="button" data-grp="tesis" class="sec">Sosyal Tesisler</button>
-        <button type="button" data-grp="gezi" class="sec">Gezi Rotaları</button>
+        <!-- Ana bölüm restoranlar; Sosyal Tesisler ve Gezi Rotaları "Keşfet" menüsünde duruyor -->
+        <button type="button" id="exploreBtn" class="sec gap-1.5" aria-haspopup="true" aria-expanded="false" aria-controls="explorePop">
+          <span id="exploreTx">Keşfet</span>
+          <svg class="size-4 opacity-70 transition-transform duration-200 [[aria-expanded=true]>&]:rotate-180" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" /></svg>
+        </button>
         <span id="secInd" class="pointer-events-none absolute bottom-0 left-0 h-[3px] rounded-t-full bg-accent transition-[transform,width] duration-300 ease-out" aria-hidden="true"></span>
       </nav>
 
@@ -88,6 +91,19 @@ const sorts: [string, string][] = [
       </select></label>
     </div>
   </section>
+
+  <!-- Keşfet menüsü -->
+  <div id="explorePop" hidden role="menu" aria-label="Keşfet"
+    class="fixed z-50 w-[300px] rounded-2xl border border-line-2 bg-surface p-2 shadow-[0_24px_70px_rgb(0_0_0/.35)]">
+    <button type="button" role="menuitem" data-grp="tesis" class="xitem">
+      <svg class="size-5 text-accent-ink" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6" /></svg>
+      <span><b class="block font-display text-[14px] font-semibold text-ink">Sosyal Tesisler</b><span class="text-[12px] text-mute">Kurum tesisleri, uygun fiyatlı sofralar</span></span>
+    </button>
+    <button type="button" role="menuitem" data-grp="gezi" class="xitem">
+      <svg class="size-5 text-accent-ink" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" /></svg>
+      <span><b class="block font-display text-[14px] font-semibold text-ink">Gezi Rotaları</b><span class="text-[12px] text-mute">Gezilecek yerler ve semtler</span></span>
+    </button>
+  </div>
 
   <!-- Mutfak seçim paneli (Mutfak düğmesine basınca açılır) -->
   <div id="catPop" hidden role="dialog" aria-label="Mutfak seçimi"
