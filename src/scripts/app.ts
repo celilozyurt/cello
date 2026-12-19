@@ -6,7 +6,7 @@ import { Map as MapLibre, NavigationControl, LngLatBounds, setWorkerUrl, type Ge
 // MapLibre harita parçalarını ayrı bir "worker" dosyasında işler; Vite'ın onu paketleyip adresini vermesini istiyoruz.
 import mapWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import type { FeatureCollection } from 'geojson';
+import type { FeatureCollection, Point } from 'geojson';
 
 import placesJson from '../data/places.json';
 import catsJson from '../data/cats.json';
@@ -181,9 +181,20 @@ function initMap() {
     map!.on('mouseenter', 'places', () => (map!.getCanvas().style.cursor = 'pointer'));
     map!.on('mouseleave', 'places', () => (map!.getCanvas().style.cursor = ''));
     // Noktaya dokununca kartı aç; boş yere dokununca kapat
+    // Parmakla dokunmak fareden daha az isabetli: dokunulan yerin çevresindeki (±16 px) en yakın noktayı seç.
     map!.on('click', (e) => {
-      const f = map!.queryRenderedFeatures(e.point, { layers: ['places'] })[0];
-      if (f?.properties?.id) select(String(f.properties.id), false);
+      const r = mobile.matches ? 16 : 8;
+      const { x, y } = e.point;
+      const hits = map!.queryRenderedFeatures([[x - r, y - r], [x + r, y + r]], { layers: ['places'] });
+      let best: (typeof hits)[number] | undefined;
+      let bestD = Infinity;
+      for (const f of hits) {
+        const [lng, lat] = (f.geometry as Point).coordinates;
+        const pt = map!.project([lng, lat]);
+        const d = (pt.x - x) ** 2 + (pt.y - y) ** 2;
+        if (d < bestD) { bestD = d; best = f; }
+      }
+      if (best?.properties?.id) select(String(best.properties.id), false);
       else deselect();
     });
     render();
