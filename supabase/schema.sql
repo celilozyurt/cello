@@ -72,6 +72,15 @@ create policy "yonetici yazar" on public.places for all to authenticated using (
 drop policy if exists "kendini gorur" on public.admins;
 create policy "kendini gorur" on public.admins for select to authenticated using (user_id = (select auth.uid()));
 
+-- ---------- Erişim izinleri ----------
+-- Yeni Supabase projelerinde tablolar sitenin kullandığı API'ye kendiliğinden açılmayabiliyor; açıkça izin veriyoruz.
+-- (Kimin neyi değiştirebileceğini yine yukarıdaki güvenlik kuralları belirler.)
+grant usage on schema public to anon, authenticated;
+grant select on public.cats, public.places to anon, authenticated;
+grant insert, update, delete on public.cats, public.places to authenticated;
+grant select on public.admins to authenticated;
+grant execute on function public.is_admin() to anon, authenticated;
+
 -- ---------- Kendini yönetici yap ----------
 -- Authentication → Users → Add user ile kendi e-postanı ekledikten sonra
 -- aşağıdaki satırdaki e-postayı kendininkiyle değiştirip ayrıca çalıştır:

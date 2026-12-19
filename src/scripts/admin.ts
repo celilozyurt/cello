@@ -86,7 +86,8 @@ async function boot() {
 async function enter(email: string) {
   $('who').textContent = email;
   $('logout').hidden = false;
-  const { data: adm } = await sb.from('admins').select('user_id').maybeSingle();
+  const { data: adm, error: admErr } = await sb.from('admins').select('user_id').maybeSingle();
+  if (admErr) return gate('Veritabanı hatası', `Yönetici kontrolü yapılamadı: ${admErr.message} (${admErr.code ?? ''}). Bu mesajı Claude'a gönder.`);
   if (!adm) return gate('Yetki yok', `${email} hesabı yönetici olarak tanımlı değil. docs/PANEL.md'deki "kendini yönetici yap" adımını çalıştırman gerekiyor.`);
   $('gate').hidden = true;
   $('app').hidden = false;
