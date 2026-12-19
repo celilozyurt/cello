@@ -5,50 +5,75 @@
    ============================================================ */
 @import "tailwindcss";
 
-/* --- Tema: Tailwind sınıflarında kullanılabilen renk ve yazı tipleri --- */
+/* --- Tema: Tailwind sınıflarında kullanılabilen renk ve yazı tipleri ---
+   Varsayılan koyu mod. Açık mod için aşağıdaki html[data-theme="light"] aynı değişkenleri değiştirir;
+   böylece bg-bg, text-ink gibi sınıflar iki modda da kendiliğinden doğru rengi alır. */
 @theme {
-  --font-sans: "Inter", system-ui, sans-serif;
-  --font-serif: "Instrument Serif", Georgia, serif;
+  --font-sans: "Open Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Montserrat", system-ui, -apple-system, "Segoe UI", sans-serif;
 
-  --color-bg: #0c0c0d;         /* sayfa zemini */
-  --color-surface: #141416;    /* kartlar, paneller */
-  --color-surface-2: #1c1c1f;  /* üzerine gelince */
-  --color-line: #29292d;       /* ince çizgiler */
-  --color-ink: #f3efe8;        /* ana yazı (sıcak beyaz) */
-  --color-mute: #9b968d;       /* ikincil yazı */
-  --color-accent: #d23143;     /* Cellocation kırmızısı */
+  --color-bg: #0b0d11;         /* sayfa zemini */
+  --color-surface: #141820;    /* kartlar, paneller */
+  --color-surface-2: #1a202b;  /* üzerine gelince */
+  --color-line: #242b38;       /* ince çizgiler */
+  --color-line-2: #2e3748;     /* belirgin çizgi / hover */
+  --color-ink: #f5f7fa;        /* ana yazı */
+  --color-mute: #8a94a6;       /* ikincil yazı */
+  --color-accent: #5b82c7;     /* Cellocation demir mavisi */
+  --color-accent-ink: #9db8e8; /* mavi zemin üstünde okunur yazı */
+  --color-seal: #c9a45c;       /* Mühür (şef puanı) pirinç rengi */
   --color-gold: #e3b45f;       /* Google yıldızı */
+  --color-danger: #f06b6b;     /* "Kapandı" gibi uyarılar */
+}
+
+html[data-theme="light"] {
+  --color-bg: #ffffff;
+  --color-surface: #f5f6f8;
+  --color-surface-2: #ebeef3;
+  --color-line: #d8dce3;
+  --color-line-2: #b9c0cc;
+  --color-ink: #0a0a0a;
+  --color-mute: #5d6570;
+  --color-accent: #1b2a4a;
+  --color-accent-ink: #1b2a4a;
+  --color-seal: #8a6a24;
+  --color-gold: #b7791f;
+  --color-danger: #c0392b;
 }
 
 /* --- Temel ayarlar --- */
 @layer base {
   :root { color-scheme: dark; }
-  html { background: var(--color-bg); color: var(--color-ink); overflow-x: clip; }
+  html[data-theme="light"] { color-scheme: light; }
+  html { background: var(--color-bg); color: var(--color-ink); overflow-x: clip; transition: background-color .25s ease, color .25s ease; }
   body { overflow-x: clip; }
   body { @apply font-sans antialiased; }
-  h1, h2, h3 { @apply font-serif font-normal; letter-spacing: -0.01em; }
+  h1, h2, h3 { @apply font-display font-bold; letter-spacing: -0.01em; }
   :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
-  [hidden] { display: none !important; }
   ::selection { background: var(--color-accent); color: #fff; }
-  * { scrollbar-width: thin; scrollbar-color: #3a3a3f transparent; }
+  * { scrollbar-width: thin; scrollbar-color: var(--color-line-2) transparent; }
 }
 
 /* --- Tekrar eden parçalar --- */
 @layer components {
   /* Ince çerçeveli giriş kutusu ve seçim kutusu */
-  .field { @apply min-h-11 rounded-full border border-line bg-surface px-4 text-[15px] text-ink outline-none transition-colors hover:border-[#3a3a3f] focus:border-mute; }
+  .field { @apply min-h-11 rounded-full border border-line bg-surface px-4 text-[15px] text-ink outline-none transition-colors hover:border-line-2 focus:border-mute; }
 
   /* Yuvarlak filtre düğmesi (kategori, grup) */
-  .chip { @apply inline-flex min-h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-line px-3.5 text-[13.5px] text-mute transition-colors hover:border-[#3a3a3f] hover:text-ink; }
+  .chip { @apply inline-flex min-h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border-[1.5px] border-line-2 bg-bg px-3.5 text-[12.5px] font-bold text-ink transition-colors hover:bg-surface; }
   .chip[aria-pressed="true"] { @apply border-ink bg-ink text-bg; }
 
-  /* Cellocation (şef) rozeti: küçük kırmızı "C" + puan */
-  .chef { @apply inline-flex items-center gap-1 rounded-full border border-accent/50 bg-accent/10 py-px pr-2 pl-px text-[12px] font-semibold text-[#ff8a96] tabular-nums; }
-  .chef::before { content: "C"; @apply grid size-[18px] place-items-center rounded-full bg-accent font-serif text-[13px] leading-none text-white; }
+  /* Mühür rozeti (şefin Cellocation puanı): logodaki altıgen + puan */
+  .seal { @apply inline-flex items-center gap-1 rounded-full border border-seal/50 bg-seal/10 py-px pr-2 pl-0.5 text-[12px] font-semibold text-seal tabular-nums; }
+  .seal::before { content: ""; @apply block size-[16px] shrink-0 bg-seal; clip-path: polygon(50% 0, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%); }
+  .seal-ic { @apply inline-block size-[14px] shrink-0 bg-seal; clip-path: polygon(50% 0, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%); }
+
+  /* Üst menüdeki çerçeveli simge düğmesi (tema değiştirici gibi) */
+  .hbtn { @apply inline-flex min-h-10 items-center gap-2 rounded-lg border-[1.5px] border-line-2 px-3.5 font-display text-[13px] font-semibold text-ink transition-colors hover:bg-surface-2; }
 
   /* Küçük metin düğmesi */
-  .btn-sm { @apply inline-flex min-h-9 items-center rounded-full border border-line px-3.5 text-[13px] font-medium text-ink no-underline transition-colors hover:bg-surface-2; }
-  .btn-accent { @apply inline-flex min-h-10 items-center rounded-full bg-accent px-4 text-[13.5px] font-semibold text-white no-underline transition-opacity hover:opacity-90; }
+  .btn-sm { @apply inline-flex min-h-9 items-center rounded-[10px] border border-line px-3.5 text-[13px] font-medium text-ink no-underline transition-colors hover:bg-surface-2; }
+  .btn-accent { @apply inline-flex min-h-10 items-center rounded-[10px] bg-ink px-4 font-display text-[13px] font-semibold text-bg no-underline transition-opacity hover:opacity-90; }
 }
 
 /* --- Sayfa geçiş animasyonu (Map ↔ List) ---
@@ -62,13 +87,13 @@
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
 .rise { animation: rise 260ms cubic-bezier(.2,.7,.2,1) both; }
 
-/* MapLibre'nin küçük kontrollerini koyu temaya uydur */
+/* MapLibre'nin küçük kontrollerini temaya uydur */
 .maplibregl-ctrl-group { background: var(--color-surface) !important; border: 1px solid var(--color-line); box-shadow: none !important; }
 .maplibregl-ctrl-group button + button { border-top-color: var(--color-line) !important; }
-.maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: invert(1) opacity(.8); }
-.maplibregl-ctrl-attrib { background: rgb(12 12 13 / .7) !important; color: var(--color-mute) !important; }
+html:not([data-theme="light"]) .maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: invert(1) opacity(.8); }
+.maplibregl-ctrl-attrib { background: color-mix(in srgb, var(--color-bg) 70%, transparent) !important; color: var(--color-mute) !important; }
 .maplibregl-ctrl-attrib a { color: var(--color-mute) !important; }
-.maplibregl-ctrl-attrib-button { filter: invert(1); }
+html:not([data-theme="light"]) .maplibregl-ctrl-attrib-button { filter: invert(1); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after, ::view-transition-old(main), ::view-transition-new(main) { animation: none !important; transition: none !important; }

@@ -53,7 +53,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string,
 }
 const dot = (color: string, size = 8) => el('i', { class: 'inline-block shrink-0 rounded-full', style: `width:${size}px;height:${size}px;background:${color}` });
 const stars = (p: Place) => hasRating(p) ? el('span', { class: 'tabular-nums' }, el('span', { class: 'text-gold' }, '★ '), fmtRating(p.rating)) : null;
-const chefBadge = (p: Place) => hasChef(p) ? el('span', { class: 'chef', title: 'Cellocation puanı (şefin değerlendirmesi)' }, fmtChef(p.chef)) : null;
+const chefBadge = (p: Place) => hasChef(p) ? el('span', { class: 'seal', title: 'Cellocation Mührü: bizzat denenip verilen puan' }, fmtChef(p.chef)) : null;
 
 const current = () => sortPlaces(filterPlaces(PLACES, S, catById), S.sort, S.dir, catById);
 
@@ -92,7 +92,7 @@ function renderSide(list: Place[]) {
       onclick: () => { closeDrawer(); select(p.id); },
     },
       el('span', { class: 'min-w-0' },
-        el('span', { class: 'block truncate font-serif text-[20px] leading-tight text-ink' }, p.name),
+        el('span', { class: 'block truncate font-display text-[15.5px] font-semibold leading-snug text-ink' }, p.name),
         el('span', { class: 'mt-0.5 flex items-center gap-1.5 text-[12.5px] text-mute' }, dot(colorOf(p)), [catById.get(p.cat)?.name, p.ilce].filter(Boolean).join(' · '))),
       el('span', { class: 'flex flex-col items-end gap-1 text-[13px] text-ink' }, stars(p) ?? el('span', { class: 'text-mute' }, '–'), chefBadge(p)))));
   markSide();
@@ -114,7 +114,7 @@ function closeDrawer() { $('side').classList.remove('open'); $('scrim').hidden =
 const COLS: [string, SortKey | null, string][] = [
   ['', null, 'w-10'], ['Restoran', 'name', ''], ['Mutfak', 'cat', 'max-md:hidden'], ['Konum', 'ilce', 'max-sm:hidden'],
   ['Google', 'rating', 'text-right'], ['Yorum', 'reviews', 'text-right max-sm:hidden'], ['Ağırlıklı', 'score', 'text-right max-md:hidden'],
-  ['Cellocation', 'chef', 'text-right'], ['', null, 'max-sm:hidden'],
+  ['Mühür', 'chef', 'text-right'], ['', null, 'max-sm:hidden'],
 ];
 function renderTable(list: Place[]) {
   $('lTitle').textContent = { yemek: 'Restoranlar', tesis: 'Sosyal tesisler', gezi: 'Rotalar', hepsi: 'Tüm yerler' }[S.grp];
@@ -122,7 +122,7 @@ function renderTable(list: Place[]) {
   $('lEmpty').textContent = 'Bu filtreyle eşleşen yer yok.';
   const td = 'border-b border-line px-3 py-4 align-middle';
   const head = el('thead', {}, el('tr', {}, COLS.map(([l, k, cls]) =>
-    el('th', { scope: 'col', lang: 'en', class: `sticky top-0 z-10 border-b border-ink/40 bg-bg p-0 text-[11.5px] font-medium tracking-[.08em] whitespace-nowrap text-mute uppercase ${cls}`, 'aria-sort': k && S.sort === k ? (S.dir > 0 ? 'ascending' : 'descending') : null },
+    el('th', { scope: 'col', lang: 'en', class: `sticky top-0 z-10 border-b border-line-2 bg-bg p-0 font-display text-[11px] font-bold tracking-[.08em] whitespace-nowrap text-mute uppercase ${cls}`, 'aria-sort': k && S.sort === k ? (S.dir > 0 ? 'ascending' : 'descending') : null },
       k ? el('button', {
         type: 'button', class: `min-h-11 px-3 uppercase tracking-[.08em] transition-colors hover:text-ink ${S.sort === k ? 'text-ink' : ''}`,
         onclick: () => { if (S.sort === k) S.dir = (S.dir * -1) as 1 | -1; else { S.sort = k; S.dir = defaultDir(k); } render(); },
@@ -132,10 +132,10 @@ function renderTable(list: Place[]) {
     return el('tr', { class: 'cursor-pointer transition-colors hover:bg-surface', onclick: (e: Event) => { if (!(e.target as HTMLElement).closest('a')) openOnMap(p.id); } },
       el('td', { class: `${td} text-[12px] text-mute tabular-nums` }, String(i + 1).padStart(2, '0')),
       el('td', { class: td },
-        el('div', { class: 'font-serif text-[21px] leading-tight text-ink' }, p.name,
-          p.closed ? el('span', { class: 'ml-2 align-middle font-sans text-[11px] text-accent' }, p.closed) : null),
+        el('div', { class: 'font-display text-[16px] font-semibold leading-snug text-ink' }, p.name,
+          p.closed ? el('span', { class: 'ml-2 align-middle font-sans text-[11px] font-normal text-danger' }, p.closed) : null),
         el('div', { class: 'mt-0.5 flex items-center gap-1.5 text-[12.5px] text-mute md:hidden' }, dot(colorOf(p)), [catById.get(p.cat)?.name, p.ilce].filter(Boolean).join(' · ')),
-        p.chefNote ? el('div', { class: 'mt-1 text-[13px] text-[#ff8a96] italic' }, `“${p.chefNote}”`) : null),
+        p.chefNote ? el('div', { class: 'mt-1 text-[13px] text-seal italic' }, `“${p.chefNote}”`) : null),
       el('td', { class: `${td} text-[13px] text-mute max-md:hidden` }, el('span', { class: 'inline-flex items-center gap-2 whitespace-nowrap' }, dot(colorOf(p)), catById.get(p.cat)?.name ?? '–')),
       el('td', { class: `${td} text-[13px] text-mute max-sm:hidden` }, [p.ilce, p.il].filter(Boolean).join(', ') || '–'),
       el('td', { class: `${td} text-right whitespace-nowrap` }, stars(p) ?? el('span', { class: 'text-mute' }, '–')),
@@ -147,42 +147,72 @@ function renderTable(list: Place[]) {
   $('tbl').replaceChildren(head, body);
 }
 
+// ---------- Tema (koyu / açık) ----------
+const isLight = () => document.documentElement.dataset.theme === 'light';
+const mapStyleUrl = () => `https://tiles.openfreemap.org/styles/${isLight() ? 'positron' : 'dark'}`;
+const cssVar = (n: string) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function paintThemeButton() {
+  const light = isLight();
+  $('themeTx').textContent = light ? 'Koyu Mod' : 'Açık Mod';
+  $('icSun').classList.toggle('hidden', light);
+  $('icMoon').classList.toggle('hidden', !light);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', light ? '#ffffff' : '#0b0d11');
+}
+function toggleTheme() {
+  const next = isLight() ? 'dark' : 'light';
+  document.documentElement.dataset.theme = next;
+  try { localStorage.setItem('theme', next); } catch { /* yok say */ }
+  paintThemeButton();
+  // Harita stilini değiştir; katmanlar 'style.load' olayında yeniden eklenir
+  if (map) { mapReady = false; map.setStyle(mapStyleUrl(), { diff: false }); }
+}
+
 // ---------- Harita ----------
 let map: MapLibre | null = null;
 let mapReady = false;
 let fitNext = true;
 
+/** Noktaları ve mühür halkasını haritaya ekler. Tema değişince stil sıfırlandığı için tekrar çağrılır. */
+function addPlaceLayers() {
+  const m = map!;
+  m.addSource('places', { type: 'geojson', data: toGeo([]) });
+  // Mühürlü (şefin puan verdiği) yerlerin etrafında ince pirinç halka
+  m.addLayer({
+    id: 'chef-ring', type: 'circle', source: 'places', filter: ['get', 'chef'],
+    paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 8, 7, 14, 13], 'circle-color': 'transparent', 'circle-stroke-color': cssVar('--color-seal'), 'circle-stroke-width': 1.5 },
+  });
+  const bg = cssVar('--color-bg');
+  const hi = isLight() ? '#0a0a0a' : '#ffffff';
+  m.addLayer({
+    id: 'places', type: 'circle', source: 'places',
+    paint: {
+      'circle-color': ['get', 'color'],
+      'circle-radius': ['interpolate', ['linear'], ['zoom'], 8, 3.5, 14, ['case', ['get', 'active'], 10, 7]],
+      'circle-stroke-color': ['case', ['get', 'active'], hi, bg],
+      'circle-stroke-width': ['case', ['get', 'active'], 3, 1.5],
+    },
+  });
+  mapReady = true;
+  updateMap(current());
+}
+
 function initMap() {
   setWorkerUrl(mapWorkerUrl);
   map = new MapLibre({
     container: 'map',
-    style: 'https://tiles.openfreemap.org/styles/dark',
+    style: mapStyleUrl(),
     center: [28.98, 41.03], zoom: 10,
     attributionControl: { compact: true },
   });
   map.addControl(new NavigationControl({ showCompass: false }), 'top-right');
+  map.on('style.load', addPlaceLayers);
   map.on('load', () => {
-    mapReady = true;
-    map!.addSource('places', { type: 'geojson', data: toGeo([]) });
-    // Şefin puan verdiği yerlerin etrafında ince kırmızı halka
-    map!.addLayer({
-      id: 'chef-ring', type: 'circle', source: 'places', filter: ['get', 'chef'],
-      paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 8, 7, 14, 13], 'circle-color': 'transparent', 'circle-stroke-color': '#d23143', 'circle-stroke-width': 1.5 },
-    });
-    map!.addLayer({
-      id: 'places', type: 'circle', source: 'places',
-      paint: {
-        'circle-color': ['get', 'color'],
-        'circle-radius': ['interpolate', ['linear'], ['zoom'], 8, 3.5, 14, ['case', ['get', 'active'], 10, 7]],
-        'circle-stroke-color': ['case', ['get', 'active'], '#ffffff', '#0c0c0d'],
-        'circle-stroke-width': ['case', ['get', 'active'], 3, 1.5],
-      },
-    });
     map!.on('mouseenter', 'places', () => (map!.getCanvas().style.cursor = 'pointer'));
     map!.on('mouseleave', 'places', () => (map!.getCanvas().style.cursor = ''));
     // Noktaya dokununca kartı aç; boş yere dokununca kapat
     // Parmakla dokunmak fareden daha az isabetli: dokunulan yerin çevresindeki (±16 px) en yakın noktayı seç.
     map!.on('click', (e) => {
+      if (!mapReady) return;
       const r = mobile.matches ? 16 : 8;
       const { x, y } = e.point;
       const hits = map!.queryRenderedFeatures([[x - r, y - r], [x + r, y + r]], { layers: ['places'] });
@@ -197,7 +227,6 @@ function initMap() {
       if (best?.properties?.id) select(String(best.properties.id), false);
       else deselect();
     });
-    render();
   });
 }
 function toGeo(list: Place[]): FeatureCollection {
@@ -232,13 +261,13 @@ function cardContent(p: Place) {
     el('button', { type: 'button', class: 'absolute top-3 right-3 grid size-9 place-items-center rounded-full text-mute hover:bg-surface-2 hover:text-ink', 'aria-label': 'Kapat', onclick: () => deselect() }, '✕'),
     el('div', { class: 'mx-auto mb-3 h-1 w-10 rounded-full bg-line min-[861px]:hidden', 'aria-hidden': 'true' }),
     el('div', { class: 'flex items-center gap-2 pr-10 text-[11.5px] tracking-[.08em] text-mute uppercase' }, dot(colorOf(p)), c?.name ?? 'Kategorisiz',
-      p.closed ? el('span', { class: 'tracking-normal normal-case text-accent' }, `· ${p.closed}`) : null),
-    el('h3', { class: 'mt-2 pr-8 text-[30px] leading-[1.05] text-ink' }, p.name),
+      p.closed ? el('span', { class: 'tracking-normal normal-case text-danger' }, `· ${p.closed}`) : null),
+    el('h3', { class: 'mt-2 pr-8 text-[24px] leading-tight text-ink' }, p.name),
     el('div', { class: 'mt-1 text-[13px] text-mute' }, [p.gcat, [p.ilce, p.il].filter(Boolean).join(', ')].filter(Boolean).join(' · ')),
     el('div', { class: 'mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line pt-4 text-[14px]' },
       hasRating(p) ? el('span', {}, el('span', { class: 'text-gold' }, '★ '), el('b', { class: 'font-semibold' }, fmtRating(p.rating)), el('span', { class: 'text-mute' }, ` · ${fmtCount(p.reviews)} Google yorumu`)) : null,
       chefBadge(p)),
-    p.chefNote ? el('p', { class: 'mt-3 font-serif text-[18px] leading-snug text-[#ffb3bb] italic' }, `“${p.chefNote}”`) : null,
+    p.chefNote ? el('p', { class: 'mt-3 border-l-2 border-seal pl-3 text-[15px] leading-snug text-seal italic' }, `“${p.chefNote}”`) : null,
     p.note ? el('p', { class: 'mt-3 text-[13.5px] text-mute' }, p.note) : null,
     u ? el('div', { class: 'mt-4' }, el('a', { href: u, target: '_blank', rel: 'noopener', class: 'btn-accent' }, "Google Haritalar'da aç ↗")) : null,
   ];
@@ -336,6 +365,7 @@ $<HTMLSelectElement>('sort').addEventListener('change', (e) => { S.sort = (e.tar
 let qt: number | undefined;
 $<HTMLInputElement>('q').addEventListener('input', (e) => { clearTimeout(qt); qt = window.setTimeout(() => { S.q = (e.target as HTMLInputElement).value; render(); }, 150); });
 $('chefOnly').addEventListener('click', () => { S.chefOnly = !S.chefOnly; fitNext = true; render(); });
+$('themeBtn').addEventListener('click', toggleTheme);
 $('tog').addEventListener('click', () => setFull(!$('vMap').classList.contains('full')));
 $('listBtn').addEventListener('click', openDrawer);
 $('sideX').addEventListener('click', closeDrawer);
@@ -347,6 +377,7 @@ addEventListener('resize', () => { measureHeader(); moveTabIndicator(); });
 // ---------- Başlangıç ----------
 if (!['#map', '#list'].includes(location.hash)) history.replaceState(null, '', location.hash === '#liste' ? '#list' : '#map');
 try { if (localStorage.getItem('full') && !mobile.matches) setFull(true); } catch { /* yok say */ }
+paintThemeButton();
 measureHeader();
 render();
 applyRoute();
