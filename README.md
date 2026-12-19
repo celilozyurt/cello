@@ -41,3 +41,7 @@ npm run build    # yayın için dist/ klasörüne derle
 ```
 
 Site arama motorlarına kapalıdır (`robots.txt` ve `noindex`); sadece linki bilenler ulaşır.
+
+## Yönetim paneli
+
+Mekan ekleme, düzenleme ve Cellocation Mührü verme: `/cello/admin/`. Kurulum adımları: [docs/PANEL.md](docs/PANEL.md).

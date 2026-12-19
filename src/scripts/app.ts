@@ -11,11 +11,13 @@ import type { FeatureCollection, Point } from 'geojson';
 import placesJson from '../data/places.json';
 import catsJson from '../data/cats.json';
 import type { Category, Group, Place, SortKey } from '../lib/types';
+import { loadPublicData } from '../lib/db';
 import { defaultDir, filterPlaces, fmtChef, fmtCount, fmtRating, hasChef, hasRating, safeUrl, sortPlaces, weightedScore } from '../lib/places';
 
-const PLACES = placesJson as Place[];
-const CATS = catsJson as Category[];
-const catById = new Map(CATS.map((c) => [c.id, c]));
+// İlk açılışta dosyadaki veri anında gösterilir; veritabanı bağlıysa güncel veri gelince yerine geçer.
+let PLACES = placesJson as Place[];
+let CATS = catsJson as Category[];
+let catById = new Map(CATS.map((c) => [c.id, c]));
 const colorOf = (p: Place) => catById.get(p.cat)?.color ?? '#888';
 const GROUP_TITLE: Record<Group | 'hepsi', string> = { yemek: 'Cellocation Noktaları', tesis: 'Sosyal Tesisler', gezi: 'Gezi Rotaları', hepsi: 'Tüm yerler' };
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, '');
@@ -462,4 +464,9 @@ measureHeader();
 render();
 applyRoute();
 initMap();
+loadPublicData().then((d) => {
+  if (!d) return;
+  PLACES = d.places; CATS = d.cats; catById = new Map(CATS.map((c) => [c.id, c]));
+  render();
+});
 document.fonts?.ready.then(moveTabIndicator);

@@ -1,0 +1,110 @@
+---
+// Cellocation yönetim paneli. Sadece veritabanında "yönetici" olarak tanımlı kişi veri değiştirebilir.
+// Arayüzü src/scripts/admin.ts dolduruyor.
+import Base from '../layouts/Base.astro';
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+---
+
+<Base title="Cellocation Panel">
+  <header class="border-b border-line bg-bg">
+    <div class="mx-auto flex h-[68px] max-w-[1440px] items-center gap-4 px-4 sm:px-8">
+      <a href={`${base}/`} class="flex items-center gap-3 text-ink no-underline" aria-label="Siteye dön">
+        <img src={`${base}/brand/mark-128.png`} alt="" width="40" height="40" class="size-10" />
+        <span lang="en" class="font-display text-[17px] leading-none font-extrabold tracking-[.16em] uppercase">Cellocation</span>
+      </a>
+      <span class="rounded-full border border-line-2 px-2.5 py-1 font-display text-[11px] font-bold tracking-[.14em] text-accent-ink uppercase">Panel</span>
+      <div class="ml-auto flex items-center gap-2">
+        <span id="who" class="hidden text-[13px] text-mute md:inline"></span>
+        <a href={`${base}/`} target="_blank" rel="noopener" class="btn-sm max-sm:hidden">Siteyi aç ↗</a>
+        <button id="logout" type="button" class="btn-sm" hidden>Çıkış</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Kurulum gerekli / giriş / yetki yok ekranları -->
+  <section id="gate" class="mx-auto max-w-[440px] px-4 py-16" hidden>
+    <div class="rounded-2xl border border-line bg-surface p-7">
+      <h1 id="gateTitle" class="text-[26px]">Giriş yap</h1>
+      <p id="gateText" class="mt-2 text-[14px] leading-relaxed text-mute"></p>
+      <form id="loginForm" class="mt-6 grid gap-3" hidden>
+        <label class="grid gap-1.5 text-[13px] font-semibold">E-posta<input id="email" type="email" autocomplete="username" required class="field" /></label>
+        <label class="grid gap-1.5 text-[13px] font-semibold">Şifre<input id="pass" type="password" autocomplete="current-password" required class="field" /></label>
+        <button type="submit" class="btn-accent mt-2 justify-center">Giriş yap</button>
+        <p id="loginErr" class="text-[13px] text-danger" hidden></p>
+      </form>
+    </div>
+  </section>
+
+  <!-- Panel -->
+  <div id="app" hidden>
+    <nav class="mx-auto flex max-w-[1440px] gap-7 border-b border-line px-4 sm:px-8" aria-label="Panel bölümleri">
+      <button type="button" class="sec !h-12" data-tab="places" aria-current="true">Mekanlar</button>
+      <button type="button" class="sec !h-12" data-tab="cats" aria-current="false">Kategoriler</button>
+      <button type="button" class="sec !h-12" data-tab="backup" aria-current="false">Yedek</button>
+    </nav>
+
+    <!-- Mekanlar: solda liste, sağda düzenleme formu -->
+    <main id="tabPlaces" class="mx-auto grid max-w-[1440px] grid-cols-[minmax(0,400px)_minmax(0,1fr)] max-lg:block" style="height:calc(100dvh - 117px)">
+      <aside class="flex min-h-0 flex-col border-r border-line max-lg:h-full">
+        <div class="grid gap-2 border-b border-line p-4">
+          <div class="flex gap-2">
+            <input id="pq" type="search" placeholder="Mekan ara" class="field min-w-0 flex-1" aria-label="Mekan ara" />
+            <button id="newBtn" type="button" class="btn-accent shrink-0">+ Yeni</button>
+          </div>
+          <div class="flex gap-2 overflow-x-auto">
+            <label class="sel"><span class="sr-only">Bölüm</span><select id="pgrp">
+              <option value="">Tüm bölümler</option><option value="yemek">Cellocation Noktaları</option><option value="tesis">Sosyal Tesisler</option><option value="gezi">Gezi Rotaları</option>
+            </select></label>
+            <button id="pchef" type="button" class="chip" aria-pressed="false">Mühürlü</button>
+            <button id="pnochef" type="button" class="chip" aria-pressed="false">Puansız</button>
+          </div>
+          <p id="pcount" class="text-[12px] text-mute"></p>
+        </div>
+        <div id="plist" class="min-h-0 flex-1 overflow-y-auto overscroll-contain"></div>
+      </aside>
+
+      <section id="editor" class="min-h-0 overflow-y-auto max-lg:fixed max-lg:inset-0 max-lg:z-40 max-lg:bg-bg max-lg:[&:not(.open)]:hidden">
+        <div id="empty" class="grid h-full place-items-center p-10 text-center text-mute">
+          <div>
+            <img src={`${base}/brand/mark-128.png`} alt="" width="64" height="64" class="mx-auto size-16 opacity-80" />
+            <p class="mt-4 text-[14px]">Düzenlemek için soldan bir mekan seç ya da <b class="text-ink">+ Yeni</b>'ye bas.</p>
+          </div>
+        </div>
+        <form id="pform" class="mx-auto grid max-w-[860px] gap-6 p-5 sm:p-8" hidden autocomplete="off"></form>
+      </section>
+    </main>
+
+    <!-- Kategoriler -->
+    <main id="tabCats" hidden class="mx-auto max-w-[900px] px-4 py-8 sm:px-8">
+      <div class="mb-5 flex items-end justify-between gap-4">
+        <div>
+          <h2 class="text-[26px]">Kategoriler</h2>
+          <p class="mt-1 text-[13px] text-mute">Haritadaki nokta renkleri ve filtrelerdeki mutfak adları buradan gelir.</p>
+        </div>
+        <button id="catNew" type="button" class="btn-accent shrink-0">+ Kategori</button>
+      </div>
+      <div id="clist" class="grid gap-2"></div>
+    </main>
+
+    <!-- Yedek -->
+    <main id="tabBackup" hidden class="mx-auto max-w-[720px] px-4 py-8 sm:px-8">
+      <h2 class="text-[26px]">Yedek</h2>
+      <p class="mt-2 text-[14px] leading-relaxed text-mute">
+        Tüm mekanları ve kategorileri sitenin kullandığı biçimde (JSON) indirir. İstediğin zaman bilgisayarında saklayabilir,
+        gerekirse depodaki <code class="text-ink">src/data/places.json</code> dosyasının yerine koyabilirsin.
+        Veritabanına ulaşılamazsa site bu dosyadaki veriyle açılır.
+      </p>
+      <div class="mt-6 flex flex-wrap gap-2">
+        <button id="dlPlaces" type="button" class="btn-accent">places.json indir</button>
+        <button id="dlCats" type="button" class="btn-sm">cats.json indir</button>
+      </div>
+    </main>
+  </div>
+
+  <!-- Kısa bildirim -->
+  <div id="toast" hidden role="status" class="fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-full bg-ink px-5 py-2.5 text-[13.5px] font-semibold text-bg shadow-[0_10px_40px_rgb(0_0_0/.35)]"></div>
+
+  <script>
+    import '../scripts/admin';
+  </script>
+</Base>

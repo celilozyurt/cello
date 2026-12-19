@@ -1,0 +1,356 @@
+// ============================================================
+// Cellocation Panel – mekan ekleme/düzenleme, Mühür puanı, kategoriler, yedek
+// Giriş Supabase Auth ile; veri değiştirme yetkisini veritabanındaki güvenlik kuralları denetler
+// (supabase/schema.sql → admins tablosu). Yani biri bu sayfayı açsa bile yönetici değilse hiçbir şey değiştiremez.
+// ============================================================
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { Map as MapLibre, Marker, NavigationControl, setWorkerUrl } from 'maplibre-gl';
+import mapWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
+import 'maplibre-gl/dist/maplibre-gl.css';
+
+import { SUPABASE_KEY, SUPABASE_URL, hasDb } from '../lib/config';
+import { catFromRow, fromRow, toRow, type CatRow, type PlaceRow } from '../lib/db';
+import { fmtChef, fmtRating, hasChef } from '../lib/places';
+import type { Category, Group, Place } from '../lib/types';
+
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, unknown> = {}, ...kids: unknown[]): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k === 'class') e.className = String(v);
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v as EventListener);
+    else if (k === 'value' && 'value' in e) (e as HTMLInputElement).value = String(v);
+    else e.setAttribute(k, v === true ? '' : String(v));
+  }
+  for (const c of kids.flat(Infinity)) if (c != null && c !== false) e.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  return e;
+}
+const dot = (color: string) => el('i', { class: 'inline-block size-2.5 shrink-0 rounded-full', style: `background:${color}` });
+const lower = (s: unknown) => String(s ?? '').toLocaleLowerCase('tr');
+
+let toastT: number | undefined;
+function toast(msg: string, bad = false) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.toggle('!bg-danger', bad);
+  t.classList.toggle('!text-white', bad);
+  t.hidden = false;
+  clearTimeout(toastT);
+  toastT = window.setTimeout(() => (t.hidden = true), 2600);
+}
+
+// ---------- Durum ----------
+let sb: SupabaseClient;
+let places: Place[] = [];
+let cats: Category[] = [];
+let catById = new Map<string, Category>();
+let editing: Place | null = null;   // formdaki kayıt
+let isNew = false;
+const F = { q: '', grp: '' as Group | '', chef: false, nochef: false };
+
+// ---------- Giriş ekranları ----------
+function gate(title: string, text: string, login = false) {
+  $('app').hidden = true;
+  $('gate').hidden = false;
+  $('gateTitle').textContent = title;
+  $('gateText').textContent = text;
+  $('loginForm').hidden = !login;
+}
+
+async function boot() {
+  if (!hasDb()) {
+    gate('Kurulum gerekli', 'Panel henüz veritabanına bağlı değil. docs/PANEL.md dosyasındaki adımlar tamamlanınca burada giriş ekranı çıkacak.');
+    return;
+  }
+  sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true } });
+  const { data } = await sb.auth.getSession();
+  if (!data.session) return gate('Giriş yap', 'Cellocation paneline sadece yönetici girebilir.', true);
+  await enter(data.session.user.email ?? '');
+}
+
+async function enter(email: string) {
+  $('who').textContent = email;
+  $('logout').hidden = false;
+  const { data: adm } = await sb.from('admins').select('user_id').maybeSingle();
+  if (!adm) return gate('Yetki yok', `${email} hesabı yönetici olarak tanımlı değil. docs/PANEL.md'deki "kendini yönetici yap" adımını çalıştırman gerekiyor.`);
+  $('gate').hidden = true;
+  $('app').hidden = false;
+  await loadAll();
+}
+
+$('loginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const err = $('loginErr');
+  err.hidden = true;
+  const { data, error } = await sb.auth.signInWithPassword({ email: $<HTMLInputElement>('email').value.trim(), password: $<HTMLInputElement>('pass').value });
+  if (error || !data.user) { err.textContent = 'E-posta ya da şifre hatalı.'; err.hidden = false; return; }
+  await enter(data.user.email ?? '');
+});
+$('logout').addEventListener('click', async () => { await sb.auth.signOut(); location.reload(); });
+
+// ---------- Veri ----------
+async function loadAll() {
+  const [p, c] = await Promise.all([
+    sb.from('places').select('*').order('name'),
+    sb.from('cats').select('*').order('sort_order'),
+  ]);
+  if (p.error || c.error) { toast('Veri okunamadı: ' + (p.error ?? c.error)!.message, true); return; }
+  places = (p.data as PlaceRow[]).map(fromRow);
+  cats = (c.data as CatRow[]).map(catFromRow);
+  catById = new Map(cats.map((x) => [x.id, x]));
+  renderList();
+  renderCats();
+}
+
+// ---------- Sekmeler ----------
+for (const b of document.querySelectorAll<HTMLButtonElement>('[data-tab]')) b.addEventListener('click', () => {
+  for (const o of document.querySelectorAll('[data-tab]')) o.setAttribute('aria-current', String(o === b));
+  $('tabPlaces').hidden = b.dataset.tab !== 'places';
+  $('tabCats').hidden = b.dataset.tab !== 'cats';
+  $('tabBackup').hidden = b.dataset.tab !== 'backup';
+  if (b.dataset.tab === 'places') setTimeout(() => map?.resize(), 50);
+});
+
+// ---------- Mekan listesi ----------
+function renderList() {
+  const q = lower(F.q);
+  const list = places.filter((p) =>
+    (!F.grp || catById.get(p.cat)?.grp === F.grp) &&
+    (!F.chef || hasChef(p)) && (!F.nochef || !hasChef(p)) &&
+    (!q || lower([p.name, p.ilce, p.il, p.note].join(' ')).includes(q)));
+  $('pcount').textContent = `${list.length} / ${places.length} mekan · ${places.filter(hasChef).length} mühürlü`;
+  $('plist').replaceChildren(...list.map((p) => el('button', {
+    type: 'button',
+    class: `grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-line px-4 py-3 text-left transition-colors hover:bg-surface ${editing?.id === p.id ? 'bg-surface' : ''}`,
+    onclick: () => openEditor(p),
+  },
+    el('span', { class: 'min-w-0' },
+      el('span', { class: 'block truncate font-display text-[14.5px] font-semibold text-ink' }, p.name),
+      el('span', { class: 'mt-0.5 flex items-center gap-1.5 text-[12px] text-mute' }, dot(catById.get(p.cat)?.color ?? '#888'), [catById.get(p.cat)?.name, p.ilce].filter(Boolean).join(' · '))),
+    el('span', { class: 'flex flex-col items-end gap-1 text-[12.5px]' },
+      p.rating != null ? el('span', { class: 'text-mute tabular-nums' }, '★ ', fmtRating(p.rating)) : null,
+      hasChef(p) ? el('span', { class: 'seal' }, fmtChef(p.chef)) : null))));
+}
+$('pq').addEventListener('input', (e) => { F.q = (e.target as HTMLInputElement).value; renderList(); });
+$('pgrp').addEventListener('change', (e) => { F.grp = (e.target as HTMLSelectElement).value as Group | ''; renderList(); });
+for (const [id, key, other] of [['pchef', 'chef', 'pnochef'], ['pnochef', 'nochef', 'pchef']] as const) {
+  $(id).addEventListener('click', () => {
+    F[key] = !F[key];
+    if (F[key]) { F[other === 'pchef' ? 'chef' : 'nochef'] = false; $(other).setAttribute('aria-pressed', 'false'); }
+    $(id).setAttribute('aria-pressed', String(F[key]));
+    renderList();
+  });
+}
+$('newBtn').addEventListener('click', () => openEditor(null));
+
+// ---------- Düzenleme formu ----------
+const blank = (): Place => ({ id: '', name: '', cat: cats[0]?.id ?? '', lat: null, lng: null, url: '', il: 'İstanbul', ilce: '', address: '', note: '', rating: null, reviews: null, gcat: '', closed: '', chef: null, chefNote: '' });
+
+/** Google Haritalar linkinden koordinat ve CID çıkarır. Örn. ".../@41.03,28.98,15z" ya da "...!3d41.03!4d28.98" ya da "?cid=123" */
+export function parseGoogleUrl(u: string): { lat?: number; lng?: number; cid?: string } {
+  const out: { lat?: number; lng?: number; cid?: string } = {};
+  const m = u.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/) ?? u.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) ?? u.match(/[?&](?:q|ll|query)=(-?\d+\.\d+),\s*(-?\d+\.\d+)/);
+  if (m) { out.lat = Number(m[1]); out.lng = Number(m[2]); }
+  const c = u.match(/[?&]cid=(\d+)/);
+  if (c) out.cid = c[1];
+  return out;
+}
+
+const label = (text: string, input: HTMLElement, hint?: string) =>
+  el('label', { class: 'grid content-start gap-1.5 text-[12.5px] font-semibold text-ink' }, text, input, hint ? el('span', { class: 'text-[11.5px] font-normal text-mute' }, hint) : null);
+const input = (name: string, value: unknown, attrs: Record<string, unknown> = {}) =>
+  el('input', { name, value: value ?? '', class: 'field w-full !rounded-xl', ...attrs });
+const section = (title: string, ...kids: unknown[]) =>
+  el('fieldset', { class: 'grid gap-4 rounded-2xl border border-line p-5' }, el('legend', { class: 'px-2 font-display text-[11px] font-bold tracking-[.14em] text-mute uppercase' }, title), ...kids);
+
+function openEditor(p: Place | null) {
+  isNew = !p;
+  editing = p ? { ...p } : blank();
+  const e = editing;
+  $('empty').hidden = true;
+  $('editor').classList.add('open');
+  const f = $<HTMLFormElement>('pform');
+  f.hidden = false;
+
+  const catSel = el('select', { name: 'cat', class: 'field w-full !rounded-xl' },
+    (['yemek', 'tesis', 'gezi'] as Group[]).map((g) => el('optgroup', { label: { yemek: 'Cellocation Noktaları', tesis: 'Sosyal Tesisler', gezi: 'Gezi Rotaları' }[g] },
+      cats.filter((c) => c.grp === g).map((c) => el('option', { value: c.id, selected: c.id === e.cat }, c.name)))));
+
+  const chefOut = el('output', { class: 'seal min-w-[64px] justify-center' }, e.chef != null ? fmtChef(e.chef) : '–');
+  const chefRange = el('input', { type: 'range', name: 'chefRange', min: '1', max: '10', step: '0.5', value: e.chef ?? 8, class: 'w-full accent-[var(--color-accent)]', disabled: e.chef == null });
+  const chefOn = el('input', { type: 'checkbox', name: 'chefOn', checked: e.chef != null, class: 'size-4 accent-[var(--color-accent)]' });
+  const syncChef = () => {
+    chefRange.disabled = !chefOn.checked;
+    chefOut.textContent = chefOn.checked ? fmtChef(Number(chefRange.value)) : '–';
+  };
+  chefRange.addEventListener('input', syncChef);
+  chefOn.addEventListener('change', syncChef);
+
+  const urlIn = input('url', e.url, { type: 'url', placeholder: 'https://maps.google.com/...' });
+  const latIn = input('lat', e.lat, { inputmode: 'decimal', placeholder: '41.0' });
+  const lngIn = input('lng', e.lng, { inputmode: 'decimal', placeholder: '28.9' });
+  urlIn.addEventListener('change', () => {
+    const g = parseGoogleUrl(urlIn.value);
+    if (g.lat != null && g.lng != null) { latIn.value = String(g.lat); lngIn.value = String(g.lng); placeMarker(g.lat, g.lng, true); toast('Koordinat linkten alındı'); }
+  });
+  for (const i of [latIn, lngIn]) i.addEventListener('change', () => { const a = Number(latIn.value), b = Number(lngIn.value); if (latIn.value && lngIn.value && isFinite(a) && isFinite(b)) placeMarker(a, b, true); });
+
+  f.replaceChildren(
+    el('div', { class: 'flex items-center gap-3' },
+      el('button', { type: 'button', class: 'btn-sm lg:hidden', onclick: closeEditor }, '← Liste'),
+      el('h2', { class: 'min-w-0 flex-1 truncate text-[24px]' }, isNew ? 'Yeni mekan' : e.name),
+      !isNew && e.url ? el('a', { href: e.url, target: '_blank', rel: 'noopener', class: 'btn-sm max-sm:hidden' }, 'Google ↗') : null),
+
+    section('CELLOCATION MÜHRÜ',
+      el('p', { class: '-mt-1 text-[12.5px] text-mute' }, 'Bizzat denediğin yerlere verdiğin puan. Sitede rozet olarak görünür; Google puanını etkilemez.'),
+      el('label', { class: 'flex items-center gap-2 text-[13.5px] font-semibold' }, chefOn, 'Bu mekanı mühürle'),
+      el('div', { class: 'flex items-center gap-4' }, chefRange, chefOut),
+      label('Şefin notu', input('chefNote', e.chefNote, { maxlength: 140, placeholder: 'Örn. Kuzu şiş mutlaka' }), 'Mekan kartında alıntı olarak görünür (en fazla 140 karakter).')),
+
+    section('Mekan',
+      label('Ad', input('name', e.name, { required: true })),
+      el('div', { class: 'grid gap-4 sm:grid-cols-2' },
+        label('Kategori', catSel),
+        label('Durum', input('closed', e.closed, { placeholder: 'Boş = açık. Örn. Kalıcı olarak kapandı' }))),
+      label('Not', el('textarea', { name: 'note', rows: 2, class: 'field w-full !rounded-xl py-2.5' }, e.note ?? ''))),
+
+    section('Konum',
+      label('Google Haritalar linki', urlIn, 'Linki yapıştırınca koordinat varsa kendiliğinden alınır.'),
+      el('div', { class: 'grid gap-4 sm:grid-cols-2' }, label('İl', input('il', e.il)), label('İlçe', input('ilce', e.ilce))),
+      label('Adres', input('address', e.address)),
+      el('div', { class: 'grid grid-cols-2 gap-4' }, label('Enlem', latIn), label('Boylam', lngIn)),
+      el('div', { class: 'grid gap-1.5' },
+        el('div', { id: 'pmap', class: 'h-[300px] overflow-hidden rounded-xl border border-line bg-surface' }),
+        el('span', { class: 'text-[11.5px] text-mute' }, 'Haritaya tıklayarak ya da işaretçiyi sürükleyerek konumu değiştirebilirsin.'))),
+
+    section('Google bilgileri',
+      el('p', { class: '-mt-1 text-[12.5px] text-mute' }, 'İleride Google API ile kendiliğinden güncellenecek. Şimdilik elle girilebilir.'),
+      el('div', { class: 'grid gap-4 sm:grid-cols-3' },
+        label('Google puanı', input('rating', e.rating, { type: 'number', min: 1, max: 5, step: 0.1 })),
+        label('Yorum sayısı', input('reviews', e.reviews, { type: 'number', min: 0, step: 1 })),
+        label('Google türü', input('gcat', e.gcat, { placeholder: 'Örn. Dönerci' })))),
+
+    el('div', { class: 'sticky bottom-0 -mx-5 flex items-center gap-2 border-t border-line bg-bg/95 px-5 py-4 backdrop-blur sm:-mx-8 sm:px-8' },
+      el('button', { type: 'submit', class: 'btn-accent' }, isNew ? 'Mekanı ekle' : 'Kaydet'),
+      el('button', { type: 'button', class: 'btn-sm', onclick: closeEditor }, 'Vazgeç'),
+      !isNew ? el('button', { type: 'button', class: 'btn-sm ml-auto !border-danger/50 !text-danger', onclick: removePlace }, 'Sil') : null),
+  );
+  f.scrollTop = 0;
+  $('editor').scrollTop = 0;
+  renderList();
+  initMiniMap(e);
+}
+
+function closeEditor() {
+  editing = null;
+  $<HTMLFormElement>('pform').hidden = true;
+  $('empty').hidden = false;
+  $('editor').classList.remove('open');
+  renderList();
+}
+
+$('pform').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  if (!editing) return;
+  const fd = new FormData(ev.target as HTMLFormElement);
+  const s = (k: string) => String(fd.get(k) ?? '').trim();
+  const nOrNull = (k: string) => { const v = s(k).replace(',', '.'); return v === '' || !isFinite(Number(v)) ? null : Number(v); };
+  const p: Place = {
+    ...editing,
+    name: s('name'), cat: s('cat'), closed: s('closed'), note: s('note'),
+    url: s('url'), il: s('il'), ilce: s('ilce'), address: s('address'),
+    lat: nOrNull('lat'), lng: nOrNull('lng'),
+    rating: nOrNull('rating'), reviews: nOrNull('reviews'), gcat: s('gcat'),
+    chef: fd.get('chefOn') ? Number(fd.get('chefRange')) : null, chefNote: s('chefNote'),
+  };
+  if (!p.name) return toast('Ad boş olamaz', true);
+  if (isNew) p.id = parseGoogleUrl(p.url).cid ?? `c${Date.now().toString(36)}`;
+  const { data, error } = await sb.from('places').upsert(toRow(p)).select().single();
+  if (error) return toast('Kaydedilemedi: ' + error.message, true);
+  const saved = fromRow(data as PlaceRow);
+  const i = places.findIndex((x) => x.id === saved.id);
+  if (i >= 0) places[i] = saved; else places.push(saved);
+  places.sort((a, b) => a.name.localeCompare(b.name, 'tr'));
+  toast(isNew ? 'Mekan eklendi' : 'Kaydedildi');
+  openEditor(saved);
+});
+
+async function removePlace() {
+  if (!editing || !confirm(`"${editing.name}" silinsin mi? Bu işlem geri alınamaz.`)) return;
+  const { error } = await sb.from('places').delete().eq('id', editing.id);
+  if (error) return toast('Silinemedi: ' + error.message, true);
+  places = places.filter((x) => x.id !== editing!.id);
+  toast('Silindi');
+  closeEditor();
+}
+
+// ---------- Konum seçme haritası ----------
+let map: MapLibre | null = null;
+let marker: Marker | null = null;
+const styleUrl = () => `https://tiles.openfreemap.org/styles/${document.documentElement.dataset.theme === 'light' ? 'positron' : 'dark'}`;
+
+function placeMarker(lat: number, lng: number, fly = false) {
+  if (!map) return;
+  if (!marker) {
+    marker = new Marker({ color: '#3d74e0', draggable: true }).setLngLat([lng, lat]).addTo(map);
+    marker.on('dragend', () => { const l = marker!.getLngLat(); setCoords(l.lat, l.lng); });
+  } else marker.setLngLat([lng, lat]);
+  if (fly) map.easeTo({ center: [lng, lat], zoom: Math.max(map.getZoom(), 15) });
+}
+function setCoords(lat: number, lng: number) {
+  const f = $<HTMLFormElement>('pform');
+  (f.elements.namedItem('lat') as HTMLInputElement).value = lat.toFixed(7);
+  (f.elements.namedItem('lng') as HTMLInputElement).value = lng.toFixed(7);
+}
+function initMiniMap(p: Place) {
+  map?.remove();
+  marker = null;
+  setWorkerUrl(mapWorkerUrl);
+  const has = p.lat != null && p.lng != null;
+  map = new MapLibre({ container: 'pmap', style: styleUrl(), center: has ? [p.lng!, p.lat!] : [28.98, 41.03], zoom: has ? 15 : 10, attributionControl: { compact: true } });
+  map.addControl(new NavigationControl({ showCompass: false }), 'top-right');
+  if (has) placeMarker(p.lat!, p.lng!);
+  map.on('click', (e) => { placeMarker(e.lngLat.lat, e.lngLat.lng); setCoords(e.lngLat.lat, e.lngLat.lng); });
+}
+
+// ---------- Kategoriler ----------
+function renderCats() {
+  $('clist').replaceChildren(...cats.map((c) => catRow(c, false)));
+}
+function catRow(c: Category, fresh: boolean) {
+  const name = el('input', { value: c.name, class: 'field min-w-0 flex-1 !rounded-xl', 'aria-label': 'Ad' });
+  const color = el('input', { type: 'color', value: c.color, class: 'h-10 w-12 shrink-0 cursor-pointer rounded-lg border border-line-2 bg-transparent p-1', 'aria-label': 'Renk' });
+  const grp = el('select', { class: 'field shrink-0 !rounded-xl', 'aria-label': 'Bölüm' },
+    (['yemek', 'tesis', 'gezi'] as Group[]).map((g) => el('option', { value: g, selected: g === c.grp }, { yemek: 'Noktalar', tesis: 'Tesis', gezi: 'Gezi' }[g])));
+  const id = fresh ? el('input', { value: '', placeholder: 'kimlik (örn. vegan)', class: 'field w-40 shrink-0 !rounded-xl', 'aria-label': 'Kimlik' }) : null;
+  const count = places.filter((p) => p.cat === c.id).length;
+  const save = el('button', {
+    type: 'button', class: 'btn-sm shrink-0', onclick: async () => {
+      const row: CatRow = {
+        id: fresh ? lower(id!.value).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') : c.id,
+        name: name.value.trim(), color: color.value, grp: grp.value as Group,
+        sort_order: fresh ? cats.length : cats.indexOf(c),
+      };
+      if (!row.id || !row.name) return toast('Kimlik ve ad gerekli', true);
+      const { error } = await sb.from('cats').upsert(row);
+      if (error) return toast('Kaydedilemedi: ' + error.message, true);
+      toast('Kategori kaydedildi');
+      await loadAll();
+    },
+  }, fresh ? 'Ekle' : 'Kaydet');
+  return el('div', { class: 'flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-surface p-3' },
+    color, id, name, grp, el('span', { class: 'w-16 text-right text-[12px] text-mute tabular-nums' }, fresh ? '' : `${count} yer`), save);
+}
+$('catNew').addEventListener('click', () => $('clist').prepend(catRow({ id: '', name: '', color: '#7c8db5', grp: 'yemek' }, true)));
+
+// ---------- Yedek ----------
+function download(name: string, data: unknown) {
+  const a = el('a', { href: URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' })), download: name });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+$('dlPlaces').addEventListener('click', () => download('places.json', places));
+$('dlCats').addEventListener('click', () => download('cats.json', cats));
+
+boot();
