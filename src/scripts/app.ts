@@ -1,7 +1,9 @@
-// Tarayıcıda çalışan kod: filtreler, sıralama, yan liste, tablo ve harita.
-// Akış: kullanıcı bir şeye basar → durum (state) değişir → render() ekranı yeniden çizer.
-import { Map as MapLibre, Popup, NavigationControl, LngLatBounds, setWorkerUrl, type GeoJSONSource } from 'maplibre-gl';
-// MapLibre harita parçalarını ayrı bir "worker" dosyasında işler. Vite'ın bu dosyayı paketleyip doğru adresini vermesini istiyoruz.
+// ============================================================
+// Cellocation – tarayıcıda çalışan kod
+// Akış: kullanıcı bir şeye dokunur → durum (S) değişir → render() ekranı yeniden çizer.
+// ============================================================
+import { Map as MapLibre, NavigationControl, LngLatBounds, setWorkerUrl, type GeoJSONSource } from 'maplibre-gl';
+// MapLibre harita parçalarını ayrı bir "worker" dosyasında işler; Vite'ın onu paketleyip adresini vermesini istiyoruz.
 import mapWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { FeatureCollection } from 'geojson';
@@ -9,13 +11,14 @@ import type { FeatureCollection } from 'geojson';
 import placesJson from '../data/places.json';
 import catsJson from '../data/cats.json';
 import type { Category, Group, Place, SortKey } from '../lib/types';
-import { defaultDir, filterPlaces, fmtCount, fmtRating, hasRating, safeUrl, sortPlaces, weightedScore } from '../lib/places';
+import { defaultDir, filterPlaces, fmtChef, fmtCount, fmtRating, hasChef, hasRating, safeUrl, sortPlaces, weightedScore } from '../lib/places';
 
 const PLACES = placesJson as Place[];
 const CATS = catsJson as Category[];
 const catById = new Map(CATS.map((c) => [c.id, c]));
 const colorOf = (p: Place) => catById.get(p.cat)?.color ?? '#888';
-const GROUPS: [Group | 'hepsi', string][] = [['yemek', 'Yemek'], ['tesis', 'Sosyal tesis'], ['gezi', 'Gezilecek'], ['hepsi', 'Hepsi']];
+const GROUPS: [Group | 'hepsi', string][] = [['yemek', 'Restoranlar'], ['tesis', 'Sosyal tesisler'], ['gezi', 'Rotalar'], ['hepsi', 'Hepsi']];
+const mobile = matchMedia('(max-width: 860px)');
 
 // ---------- Durum ----------
 const S = {
@@ -23,6 +26,7 @@ const S = {
   cats: new Set<string>(),
   il: '',
   q: '',
+  chefOnly: false,
   sort: 'name' as SortKey,
   dir: 1 as 1 | -1,
   active: null as string | null,
@@ -47,101 +51,98 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string,
   }
   return e;
 }
-const dot = (color: string, size = 10) => el('i', { class: 'inline-block shrink-0 rounded-full', style: `width:${size}px;height:${size}px;background:${color}` });
-const star = () => el('span', { class: 'text-star' }, '★ ');
+const dot = (color: string, size = 8) => el('i', { class: 'inline-block shrink-0 rounded-full', style: `width:${size}px;height:${size}px;background:${color}` });
+const stars = (p: Place) => hasRating(p) ? el('span', { class: 'tabular-nums' }, el('span', { class: 'text-gold' }, '★ '), fmtRating(p.rating)) : null;
+const chefBadge = (p: Place) => hasChef(p) ? el('span', { class: 'chef', title: 'Cellocation puanı (şefin değerlendirmesi)' }, fmtChef(p.chef)) : null;
 
 const current = () => sortPlaces(filterPlaces(PLACES, S, catById), S.sort, S.dir, catById);
 
 // ---------- Filtre çubuğu ----------
-const pill = 'min-h-[38px] rounded-full px-3.5 text-sm font-semibold text-[var(--mute)] aria-pressed:bg-[var(--bg)] aria-pressed:text-[var(--ink)] aria-pressed:shadow';
-const chip = 'inline-flex min-h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-[var(--line)] bg-[var(--bg)] px-3 text-sm font-medium aria-pressed:border-[var(--ink)] aria-pressed:bg-[var(--ink)] aria-pressed:text-[var(--bg)]';
-
 function renderFilters() {
   $('grp').replaceChildren(...GROUPS.map(([k, l]) =>
-    el('button', { type: 'button', class: pill, 'aria-pressed': String(S.grp === k), onclick: () => { S.grp = k; S.cats.clear(); fitNext = true; render(); } }, l)));
+    el('button', { type: 'button', class: 'chip', 'aria-pressed': String(S.grp === k), onclick: () => { S.grp = k; S.cats.clear(); fitNext = true; render(); } }, l)));
 
-  // Şehir listesi: seçili gruptaki yerlerin şehirleri, çoktan aza
   const cnt = new Map<string, number>();
   for (const p of PLACES) if (p.il && (S.grp === 'hepsi' || catById.get(p.cat)?.grp === S.grp)) cnt.set(p.il, (cnt.get(p.il) ?? 0) + 1);
   if (S.il && !cnt.has(S.il)) S.il = '';
   $<HTMLSelectElement>('il').replaceChildren(el('option', { value: '' }, 'Tüm şehirler'),
     ...[...cnt].sort((a, b) => b[1] - a[1]).map(([il, n]) => el('option', { value: il, selected: il === S.il }, `${il} (${n})`)));
 
-  // Kategori düğmeleri
   const cc = new Map<string, number>();
   for (const p of PLACES) if (!S.il || p.il === S.il) cc.set(p.cat, (cc.get(p.cat) ?? 0) + 1);
   $('chips').replaceChildren(
-    el('button', { type: 'button', class: chip, 'aria-pressed': String(!S.cats.size), onclick: () => { S.cats.clear(); fitNext = true; render(); } }, 'Tümü'),
+    el('button', { type: 'button', class: 'chip', 'aria-pressed': String(!S.cats.size), onclick: () => { S.cats.clear(); fitNext = true; render(); } }, 'Tüm mutfaklar'),
     ...CATS.filter((c) => S.grp === 'hepsi' || c.grp === S.grp).map((c) =>
-      el('button', { type: 'button', class: chip, 'aria-pressed': String(S.cats.has(c.id)), onclick: () => { S.cats.has(c.id) ? S.cats.delete(c.id) : S.cats.add(c.id); fitNext = true; render(); } },
-        dot(c.color), c.name, el('b', { class: 'text-xs font-semibold opacity-60' }, cc.get(c.id) ?? 0))));
+      el('button', { type: 'button', class: 'chip', 'aria-pressed': String(S.cats.has(c.id)), onclick: () => { S.cats.has(c.id) ? S.cats.delete(c.id) : S.cats.add(c.id); fitNext = true; render(); } },
+        dot(c.color), c.name, el('span', { class: 'text-[11.5px] opacity-60 tabular-nums' }, cc.get(c.id) ?? 0))));
+
   $<HTMLSelectElement>('sort').value = S.sort;
+  $('chefOnly').setAttribute('aria-pressed', String(S.chefOnly));
 }
 
 // ---------- Yan liste ----------
 function renderSide(list: Place[]) {
-  const label = $<HTMLSelectElement>('sort').selectedOptions[0]?.textContent?.replace('Sırala: ', '') ?? '';
-  $('sideHd').textContent = `${list.length} yer · ${label} sırasıyla`;
+  const label = $<HTMLSelectElement>('sort').selectedOptions[0]?.textContent ?? '';
+  $('sideHd').textContent = `${list.length} yer · ${label}`;
+  $('listCnt').textContent = String(list.length);
   $('sideList').replaceChildren(...list.map((p) =>
     el('button', {
       type: 'button', 'data-id': p.id,
-      class: 'grid w-full grid-cols-[12px_minmax(0,1fr)_auto] items-center gap-2.5 border-b border-[var(--line)] px-4 py-3 text-left hover:bg-[var(--soft)] data-[on]:bg-[var(--soft)]',
-      onclick: () => focusPlace(p.id),
+      class: 'group grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-line px-5 py-3.5 text-left transition-colors hover:bg-surface data-[on]:bg-surface',
+      onclick: () => { closeDrawer(); select(p.id); },
     },
-      dot(colorOf(p), 12),
       el('span', { class: 'min-w-0' },
-        el('span', { class: 'block truncate text-[15px] font-semibold' }, p.name),
-        el('span', { class: 'block text-[12.5px] text-[var(--mute)]' }, [catById.get(p.cat)?.name, p.ilce].filter(Boolean).join(' · '))),
-      el('span', { class: 'text-right text-sm font-bold tabular-nums whitespace-nowrap' },
-        hasRating(p) ? [star(), fmtRating(p.rating)] : '–',
-        el('small', { class: 'block text-xs font-medium text-[var(--mute)]' }, hasRating(p) ? fmtCount(p.reviews) : '')))));
+        el('span', { class: 'block truncate font-serif text-[20px] leading-tight text-ink' }, p.name),
+        el('span', { class: 'mt-0.5 flex items-center gap-1.5 text-[12.5px] text-mute' }, dot(colorOf(p)), [catById.get(p.cat)?.name, p.ilce].filter(Boolean).join(' · '))),
+      el('span', { class: 'flex flex-col items-end gap-1 text-[13px] text-ink' }, stars(p) ?? el('span', { class: 'text-mute' }, '–'), chefBadge(p)))));
   markSide();
 }
 function markSide(scroll = false) {
   for (const b of $('sideList').children as HTMLCollectionOf<HTMLElement>) {
     const on = b.dataset.id === S.active;
     b.toggleAttribute('data-on', on);
-    if (on && scroll) b.scrollIntoView({ block: 'nearest' });
+    // Mobilde sayfayı kaydırma (eski hatanın sebebi buydu); sadece masaüstünde listeyi seçilen yere getir.
+    if (on && scroll && !mobile.matches) b.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
 }
 
-// ---------- Tablo (liste görünümü) ----------
-const COLS: [string, SortKey | null, boolean][] = [
-  ['#', null, false], ['Ad', 'name', false], ['Kategori', 'cat', false], ['Konum', 'ilce', false],
-  ['Google puanı', 'rating', true], ['Yorum', 'reviews', true], ['Ağırlıklı', 'score', true], ['', null, false],
+// ---------- Mobil çekmece (liste) ----------
+function openDrawer() { $('side').classList.add('open'); $('scrim').hidden = false; }
+function closeDrawer() { $('side').classList.remove('open'); $('scrim').hidden = true; }
+
+// ---------- Tablo (Cellocation List) ----------
+const COLS: [string, SortKey | null, string][] = [
+  ['', null, 'w-10'], ['Restoran', 'name', ''], ['Mutfak', 'cat', 'max-md:hidden'], ['Konum', 'ilce', 'max-sm:hidden'],
+  ['Google', 'rating', 'text-right'], ['Yorum', 'reviews', 'text-right max-sm:hidden'], ['Ağırlıklı', 'score', 'text-right max-md:hidden'],
+  ['Cellocation', 'chef', 'text-right'], ['', null, 'max-sm:hidden'],
 ];
 function renderTable(list: Place[]) {
-  const title = { yemek: 'Yemek yerleri', tesis: 'Sosyal tesisler', gezi: 'Gezilecek yerler', hepsi: 'Tüm yerler' }[S.grp];
-  $('lTitle').textContent = `${title} · ${list.length}`;
+  $('lTitle').textContent = { yemek: 'Restoranlar', tesis: 'Sosyal tesisler', gezi: 'Rotalar', hepsi: 'Tüm yerler' }[S.grp];
   $('lEmpty').hidden = list.length > 0;
   $('lEmpty').textContent = 'Bu filtreyle eşleşen yer yok.';
-  const th = 'sticky top-0 z-10 border-b-2 border-[var(--ink)] bg-[var(--bg)] p-0 text-[12.5px] font-semibold whitespace-nowrap text-[var(--mute)]';
-  const td = 'border-b border-[var(--line)] px-2.5 py-3 align-middle';
-  const small = 'inline-flex min-h-[34px] items-center rounded-full border border-[var(--line)] px-3 text-[13px] font-semibold no-underline';
-  const head = el('thead', {}, el('tr', {}, COLS.map(([l, k, num]) =>
-    el('th', { scope: 'col', class: `${th} ${num ? 'text-right' : 'text-left'}`, 'aria-sort': k && S.sort === k ? (S.dir > 0 ? 'ascending' : 'descending') : null },
+  const td = 'border-b border-line px-3 py-4 align-middle';
+  const head = el('thead', {}, el('tr', {}, COLS.map(([l, k, cls]) =>
+    el('th', { scope: 'col', class: `sticky top-0 z-10 border-b border-ink/40 bg-bg p-0 text-[11.5px] font-medium tracking-[.08em] whitespace-nowrap text-mute uppercase ${cls}`, 'aria-sort': k && S.sort === k ? (S.dir > 0 ? 'ascending' : 'descending') : null },
       k ? el('button', {
-        type: 'button', class: `min-h-11 px-2.5 font-semibold ${S.sort === k ? 'text-[var(--ink)]' : ''}`,
+        type: 'button', class: `min-h-11 px-3 uppercase tracking-[.08em] transition-colors hover:text-ink ${S.sort === k ? 'text-ink' : ''}`,
         onclick: () => { if (S.sort === k) S.dir = (S.dir * -1) as 1 | -1; else { S.sort = k; S.dir = defaultDir(k); } render(); },
-      }, l, S.sort === k ? (S.dir > 0 ? ' ▲' : ' ▼') : '') : el('span', { class: 'px-2.5' }, l)))));
+      }, l, S.sort === k ? (S.dir > 0 ? ' ↑' : ' ↓') : '') : null))));
   const body = el('tbody', {}, list.map((p, i) => {
     const u = safeUrl(p.url);
-    return el('tr', { class: 'hover:bg-[var(--soft)]' },
-      el('td', { class: `${td} w-9 text-[var(--mute)] tabular-nums` }, i + 1),
-      el('td', { class: `${td} font-semibold` }, p.name,
-        p.closed ? el('span', { class: 'ml-1.5 rounded bg-red-700 px-1.5 py-px align-[2px] text-[11px] font-bold text-white' }, p.closed) : null,
-        p.gcat || p.note ? el('small', { class: 'block text-[12.5px] font-normal text-[var(--mute)]' }, [p.gcat, p.note].filter(Boolean).join(' · ')) : null),
-      el('td', { class: td }, el('span', { class: 'inline-flex items-center gap-1.5 text-[13px] whitespace-nowrap' }, dot(colorOf(p), 9), catById.get(p.cat)?.name ?? '–')),
-      el('td', { class: td }, [p.ilce, p.il].filter(Boolean).join(', ') || '–'),
-      el('td', { class: `${td} text-right whitespace-nowrap tabular-nums` }, hasRating(p) ? [
-        el('span', { class: 'mr-2 inline-block h-1.5 w-14 overflow-hidden rounded bg-[var(--line)] align-middle' },
-          el('span', { class: 'block h-full rounded bg-star', style: `width:${Math.max(0, ((p.rating - 3) / 2) * 100)}%` })),
-        el('b', {}, fmtRating(p.rating))] : '–'),
-      el('td', { class: `${td} text-right tabular-nums` }, fmtCount(p.reviews)),
-      el('td', { class: `${td} text-right tabular-nums` }, hasRating(p) ? weightedScore(p).toLocaleString('tr', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '–'),
-      el('td', { class: `${td} text-right whitespace-nowrap` },
-        p.lat != null ? el('button', { type: 'button', class: small, onclick: () => { location.hash = 'harita'; setTimeout(() => focusPlace(p.id), 120); } }, 'Harita') : null,
-        u ? el('a', { href: u, target: '_blank', rel: 'noopener', class: `${small} ml-1` }, 'Google') : null));
+    return el('tr', { class: 'cursor-pointer transition-colors hover:bg-surface', onclick: (e: Event) => { if (!(e.target as HTMLElement).closest('a')) openOnMap(p.id); } },
+      el('td', { class: `${td} text-[12px] text-mute tabular-nums` }, String(i + 1).padStart(2, '0')),
+      el('td', { class: td },
+        el('div', { class: 'font-serif text-[21px] leading-tight text-ink' }, p.name,
+          p.closed ? el('span', { class: 'ml-2 align-middle font-sans text-[11px] text-accent' }, p.closed) : null),
+        el('div', { class: 'mt-0.5 flex items-center gap-1.5 text-[12.5px] text-mute md:hidden' }, dot(colorOf(p)), [catById.get(p.cat)?.name, p.ilce].filter(Boolean).join(' · ')),
+        p.chefNote ? el('div', { class: 'mt-1 text-[13px] text-[#ff8a96] italic' }, `“${p.chefNote}”`) : null),
+      el('td', { class: `${td} text-[13px] text-mute max-md:hidden` }, el('span', { class: 'inline-flex items-center gap-2 whitespace-nowrap' }, dot(colorOf(p)), catById.get(p.cat)?.name ?? '–')),
+      el('td', { class: `${td} text-[13px] text-mute max-sm:hidden` }, [p.ilce, p.il].filter(Boolean).join(', ') || '–'),
+      el('td', { class: `${td} text-right whitespace-nowrap` }, stars(p) ?? el('span', { class: 'text-mute' }, '–')),
+      el('td', { class: `${td} text-right text-mute tabular-nums max-sm:hidden` }, fmtCount(p.reviews)),
+      el('td', { class: `${td} text-right text-mute tabular-nums max-md:hidden` }, hasRating(p) ? weightedScore(p).toLocaleString('tr', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '–'),
+      el('td', { class: `${td} text-right` }, chefBadge(p) ?? el('span', { class: 'text-mute' }, '–')),
+      el('td', { class: `${td} text-right whitespace-nowrap max-sm:hidden` }, u ? el('a', { href: u, target: '_blank', rel: 'noopener', class: 'btn-sm' }, 'Google ↗') : null));
   }));
   $('tbl').replaceChildren(head, body);
 }
@@ -150,34 +151,43 @@ function renderTable(list: Place[]) {
 let map: MapLibre | null = null;
 let mapReady = false;
 let fitNext = true;
-const popup = new Popup({ maxWidth: '300px', offset: 10 });
-const isDark = matchMedia('(prefers-color-scheme: dark)').matches;
-const STYLE = `https://tiles.openfreemap.org/styles/${isDark ? 'dark' : 'positron'}`;
 
 function initMap() {
   setWorkerUrl(mapWorkerUrl);
-  map = new MapLibre({ container: 'map', style: STYLE, center: [28.98, 41.03], zoom: 10, attributionControl: { compact: true } });
+  map = new MapLibre({
+    container: 'map',
+    style: 'https://tiles.openfreemap.org/styles/dark',
+    center: [28.98, 41.03], zoom: 10,
+    attributionControl: { compact: true },
+  });
   map.addControl(new NavigationControl({ showCompass: false }), 'top-right');
-  // Koyu harita stili açılmazsa açık stile geri dön
-  map.once('error', () => { if (!mapReady && isDark) map?.setStyle('https://tiles.openfreemap.org/styles/positron'); });
   map.on('load', () => {
     mapReady = true;
     map!.addSource('places', { type: 'geojson', data: toGeo([]) });
+    // Şefin puan verdiği yerlerin etrafında ince kırmızı halka
+    map!.addLayer({
+      id: 'chef-ring', type: 'circle', source: 'places', filter: ['get', 'chef'],
+      paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 8, 7, 14, 13], 'circle-color': 'transparent', 'circle-stroke-color': '#d23143', 'circle-stroke-width': 1.5 },
+    });
     map!.addLayer({
       id: 'places', type: 'circle', source: 'places',
       paint: {
         'circle-color': ['get', 'color'],
-        'circle-radius': ['interpolate', ['linear'], ['zoom'], 8, ['case', ['get', 'big'], 5, 4], 14, ['case', ['get', 'big'], 10, 8]],
-        'circle-stroke-color': '#ffffff',
-        'circle-stroke-width': ['case', ['get', 'active'], 4, 2],
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 8, 3.5, 14, ['case', ['get', 'active'], 10, 7]],
+        'circle-stroke-color': ['case', ['get', 'active'], '#ffffff', '#0c0c0d'],
+        'circle-stroke-width': ['case', ['get', 'active'], 3, 1.5],
       },
     });
     map!.on('mouseenter', 'places', () => (map!.getCanvas().style.cursor = 'pointer'));
     map!.on('mouseleave', 'places', () => (map!.getCanvas().style.cursor = ''));
-    map!.on('click', 'places', (e) => { const id = e.features?.[0]?.properties?.id; if (id) focusPlace(String(id), false); });
+    // Noktaya dokununca kartı aç; boş yere dokununca kapat
+    map!.on('click', (e) => {
+      const f = map!.queryRenderedFeatures(e.point, { layers: ['places'] })[0];
+      if (f?.properties?.id) select(String(f.properties.id), false);
+      else deselect();
+    });
     render();
   });
-  popup.on('close', () => { S.active = null; markSide(); updateMap(current()); });
 }
 function toGeo(list: Place[]): FeatureCollection {
   return {
@@ -185,7 +195,7 @@ function toGeo(list: Place[]): FeatureCollection {
     features: list.filter((p) => p.lat != null && p.lng != null).map((p) => ({
       type: 'Feature',
       geometry: { type: 'Point', coordinates: [p.lng!, p.lat!] },
-      properties: { id: p.id, color: colorOf(p), big: hasRating(p) && p.rating >= 4.7, active: p.id === S.active },
+      properties: { id: p.id, color: colorOf(p), active: p.id === S.active, chef: hasChef(p) },
     })),
   };
 }
@@ -199,50 +209,104 @@ function updateMap(list: Place[]) {
     const use = !S.il && ist.length > pts.length * 0.6 ? ist : pts;
     const b = new LngLatBounds();
     use.forEach((p) => b.extend([p.lng!, p.lat!]));
-    map.fitBounds(b, { padding: 50, maxZoom: 15, duration: 0 });
+    map.fitBounds(b, { padding: mobile.matches ? 30 : 60, maxZoom: 15, duration: 0 });
   }
 }
-function popupContent(p: Place) {
+
+// ---------- Yer kartı ----------
+function cardContent(p: Place) {
   const c = catById.get(p.cat);
   const u = safeUrl(p.url);
-  return el('div', { class: 'min-w-[220px]' },
-    el('div', { class: 'mb-1 flex items-center gap-1.5 text-xs font-semibold text-[var(--mute)]' }, dot(colorOf(p), 9), c?.name ?? 'Kategorisiz',
-      p.closed ? el('span', { class: 'rounded bg-red-700 px-1.5 text-[11px] text-white' }, p.closed) : null),
-    el('h3', { class: 'mb-1.5 text-xl font-bold' }, p.name),
-    hasRating(p) ? el('div', { class: 'mb-1 font-bold tabular-nums' }, star(), fmtRating(p.rating), el('span', { class: 'font-medium text-[var(--mute)]' }, ` · ${fmtCount(p.reviews)} yorum`)) : null,
-    el('div', { class: 'mb-2 text-[13px] text-[var(--mute)]' }, [p.gcat, [p.ilce, p.il].filter(Boolean).join(', ')].filter(Boolean).join(' · ')),
-    p.note ? el('div', { class: 'mb-2 rounded-lg bg-[var(--soft)] px-2 py-1.5 text-sm' }, p.note) : null,
-    u ? el('a', { href: u, target: '_blank', rel: 'noopener', class: 'inline-flex rounded-full bg-brand px-3 py-1.5 text-[13px] font-semibold text-white no-underline' }, "Google Haritalar'da aç") : null);
+  return [
+    el('button', { type: 'button', class: 'absolute top-3 right-3 grid size-9 place-items-center rounded-full text-mute hover:bg-surface-2 hover:text-ink', 'aria-label': 'Kapat', onclick: () => deselect() }, '✕'),
+    el('div', { class: 'mx-auto mb-3 h-1 w-10 rounded-full bg-line min-[861px]:hidden', 'aria-hidden': 'true' }),
+    el('div', { class: 'flex items-center gap-2 pr-10 text-[11.5px] tracking-[.08em] text-mute uppercase' }, dot(colorOf(p)), c?.name ?? 'Kategorisiz',
+      p.closed ? el('span', { class: 'tracking-normal normal-case text-accent' }, `· ${p.closed}`) : null),
+    el('h3', { class: 'mt-2 pr-8 text-[30px] leading-[1.05] text-ink' }, p.name),
+    el('div', { class: 'mt-1 text-[13px] text-mute' }, [p.gcat, [p.ilce, p.il].filter(Boolean).join(', ')].filter(Boolean).join(' · ')),
+    el('div', { class: 'mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line pt-4 text-[14px]' },
+      hasRating(p) ? el('span', {}, el('span', { class: 'text-gold' }, '★ '), el('b', { class: 'font-semibold' }, fmtRating(p.rating)), el('span', { class: 'text-mute' }, ` · ${fmtCount(p.reviews)} Google yorumu`)) : null,
+      chefBadge(p)),
+    p.chefNote ? el('p', { class: 'mt-3 font-serif text-[18px] leading-snug text-[#ffb3bb] italic' }, `“${p.chefNote}”`) : null,
+    p.note ? el('p', { class: 'mt-3 text-[13.5px] text-mute' }, p.note) : null,
+    u ? el('div', { class: 'mt-4' }, el('a', { href: u, target: '_blank', rel: 'noopener', class: 'btn-accent' }, "Google Haritalar'da aç ↗")) : null,
+  ];
 }
-function focusPlace(id: string, move = true) {
+function select(id: string, move = true) {
   const p = PLACES.find((x) => x.id === id);
-  if (!p || p.lat == null || p.lng == null || !map) return;
+  if (!p || !map) return;
   S.active = id;
-  if (move) map.easeTo({ center: [p.lng, p.lat], zoom: Math.max(map.getZoom(), 15) });
-  popup.setLngLat([p.lng, p.lat]).setDOMContent(popupContent(p)).addTo(map);
+  const card = $('card');
+  card.replaceChildren(...cardContent(p).filter((n): n is NonNullable<typeof n> => n != null));
+  card.hidden = false;
+  card.classList.remove('rise'); void card.offsetWidth; card.classList.add('rise');
+  if (p.lat != null && p.lng != null) {
+    // Mobilde kart ekranın altını kapladığı için noktayı biraz yukarıda ortala
+    const padding = mobile.matches ? { top: 40, bottom: card.offsetHeight + 20, left: 20, right: 20 } : { top: 40, bottom: 40, left: 400, right: 40 };
+    if (move || mobile.matches) map.easeTo({ center: [p.lng, p.lat], zoom: Math.max(map.getZoom(), 14.5), padding, duration: 600 });
+  }
   markSide(true);
   updateMap(current());
 }
-
-// ---------- Yan listeyi aç/kapa ----------
-function setFull(on: boolean) {
-  $('vMap').classList.toggle('full', on);
-  $('side').style.visibility = on ? 'hidden' : '';
-  $('tog').textContent = on ? '☰ Listeyi göster' : '◧ Listeyi gizle';
-  $('tog').setAttribute('aria-expanded', String(!on));
-  try { localStorage.setItem('full', on ? '1' : ''); } catch { /* tarayıcı izin vermezse sorun değil */ }
-  setTimeout(() => map?.resize(), 50);
+function deselect() {
+  if (!S.active) return;
+  S.active = null;
+  $('card').hidden = true;
+  markSide();
+  updateMap(current());
+}
+/** Listeden "haritada aç" */
+function openOnMap(id: string) {
+  go('#map');
+  setTimeout(() => { map?.resize(); select(id); }, 350);
 }
 
-// ---------- Görünüm (Harita / Liste) ----------
-function route() {
-  const list = location.hash === '#liste';
+// ---------- Masaüstü: yan listeyi aç/kapa ----------
+function setFull(on: boolean) {
+  $('vMap').classList.toggle('full', on);
+  $('side').style.visibility = on && !mobile.matches ? 'hidden' : '';
+  $('togTx').textContent = on ? 'Listeyi göster' : 'Listeyi gizle';
+  $('togIc').textContent = on ? '⟩' : '⟨';
+  $('tog').setAttribute('aria-expanded', String(!on));
+  try { localStorage.setItem('full', on ? '1' : ''); } catch { /* izin yoksa önemli değil */ }
+  setTimeout(() => map?.resize(), 320);
+}
+
+// ---------- Sekmeler ve geçiş animasyonu ----------
+function moveTabIndicator() {
+  const a = location.hash === '#list' ? $('tList') : $('tMap');
+  const ind = $('tabInd');
+  ind.style.width = `${a.offsetWidth}px`;
+  ind.style.transform = `translateX(${a.offsetLeft}px)`;
+}
+function applyRoute() {
+  const list = location.hash === '#list';
   $('vMap').hidden = list;
   $('vList').hidden = !list;
-  $('tMap').toggleAttribute('aria-current', false);
-  $('tList').toggleAttribute('aria-current', false);
+  document.querySelector('footer')!.hidden = !list;
+  for (const t of [$('tMap'), $('tList')]) t.removeAttribute('aria-current');
   (list ? $('tList') : $('tMap')).setAttribute('aria-current', 'page');
-  if (!list) setTimeout(() => { map?.resize(); render(); }, 30);
+  moveTabIndicator();
+  if (!list) requestAnimationFrame(() => { map?.resize(); updateMap(current()); });
+  else { closeDrawer(); window.scrollTo({ top: 0 }); }
+}
+/** Görünüm değiştirirken, tarayıcı destekliyorsa yumuşak geçiş (View Transitions) kullan */
+function go(hash: string) {
+  if (location.hash === hash) return;
+  history.pushState(null, '', hash);
+  routeWithTransition();
+}
+function routeWithTransition() {
+  const d = document as Document & { startViewTransition?: (cb: () => void) => unknown };
+  if (d.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) d.startViewTransition(applyRoute);
+  else applyRoute();
+}
+
+// Harita alanının yüksekliği = ekran − (başlık + filtreler). Filtreler satır atlayınca yeniden hesapla.
+function measureHeader() {
+  const h = $('top').offsetHeight + $('filters').offsetHeight;
+  document.documentElement.style.setProperty('--hdr', `${h}px`);
+  map?.resize();
 }
 
 function render() {
@@ -254,15 +318,26 @@ function render() {
 }
 
 // ---------- Olaylar ----------
+for (const t of [$('tMap'), $('tList')]) t.addEventListener('click', (e) => { e.preventDefault(); go(t.getAttribute('href')!); });
+addEventListener('popstate', routeWithTransition);
 $<HTMLSelectElement>('il').addEventListener('change', (e) => { S.il = (e.target as HTMLSelectElement).value; fitNext = true; render(); });
 $<HTMLSelectElement>('sort').addEventListener('change', (e) => { S.sort = (e.target as HTMLSelectElement).value as SortKey; S.dir = defaultDir(S.sort); render(); });
 let qt: number | undefined;
 $<HTMLInputElement>('q').addEventListener('input', (e) => { clearTimeout(qt); qt = window.setTimeout(() => { S.q = (e.target as HTMLInputElement).value; render(); }, 150); });
+$('chefOnly').addEventListener('click', () => { S.chefOnly = !S.chefOnly; fitNext = true; render(); });
 $('tog').addEventListener('click', () => setFull(!$('vMap').classList.contains('full')));
-addEventListener('hashchange', route);
+$('listBtn').addEventListener('click', openDrawer);
+$('sideX').addEventListener('click', closeDrawer);
+$('scrim').addEventListener('click', closeDrawer);
+addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeDrawer(); deselect(); } });
+new ResizeObserver(measureHeader).observe($('filters'));
+addEventListener('resize', () => { measureHeader(); moveTabIndicator(); });
 
-if (!location.hash) history.replaceState(null, '', '#harita');
-try { if (localStorage.getItem('full')) setFull(true); } catch { /* yok say */ }
+// ---------- Başlangıç ----------
+if (!['#map', '#list'].includes(location.hash)) history.replaceState(null, '', location.hash === '#liste' ? '#list' : '#map');
+try { if (localStorage.getItem('full') && !mobile.matches) setFull(true); } catch { /* yok say */ }
+measureHeader();
 render();
-route();
+applyRoute();
 initMap();
+document.fonts?.ready.then(moveTabIndicator);

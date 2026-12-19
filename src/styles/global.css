@@ -1,50 +1,74 @@
-/* Tüm sitenin ortak stili. Tailwind'i buradan yüklüyor ve renk/yazı tipi "tema"mızı tanımlıyoruz. */
+/* ============================================================
+   Cellocation – genel stil
+   Tailwind'i yükler, renk/yazı "tema"sını ve tekrar eden
+   parçaların (kart, rozet, düğme) stillerini tanımlar.
+   ============================================================ */
 @import "tailwindcss";
 
-/* Koyu tema: işletim sistemi koyu moddaysa otomatik. */
-@custom-variant dark (@media (prefers-color-scheme: dark));
-
+/* --- Tema: Tailwind sınıflarında kullanılabilen renk ve yazı tipleri --- */
 @theme {
   --font-sans: "Inter", system-ui, sans-serif;
-  --font-display: "Fraunces", Georgia, serif;
-  --color-brand: #1d3c8f;
-  --color-brand-dark: #13244f;
-  --color-accent: #e4572e;
-  --color-star: #f2a516;
+  --font-serif: "Instrument Serif", Georgia, serif;
+
+  --color-bg: #0c0c0d;         /* sayfa zemini */
+  --color-surface: #141416;    /* kartlar, paneller */
+  --color-surface-2: #1c1c1f;  /* üzerine gelince */
+  --color-line: #29292d;       /* ince çizgiler */
+  --color-ink: #f3efe8;        /* ana yazı (sıcak beyaz) */
+  --color-mute: #9b968d;       /* ikincil yazı */
+  --color-accent: #d23143;     /* Cellocation kırmızısı */
+  --color-gold: #e3b45f;       /* Google yıldızı */
 }
 
-/* Açık/koyu temada değişen renkler */
-:root {
-  color-scheme: light dark;
-  --bg: #ffffff;
-  --ink: #15171c;
-  --mute: #5f6573;
-  --line: #e4e7ee;
-  --soft: #f4f6fb;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #111318;
-    --ink: #eceef2;
-    --mute: #9aa1b0;
-    --line: #262a33;
-    --soft: #181b22;
-  }
-}
-
+/* --- Temel ayarlar --- */
 @layer base {
-  html { background: var(--bg); color: var(--ink); }
+  :root { color-scheme: dark; }
+  html { background: var(--color-bg); color: var(--color-ink); }
   body { @apply font-sans antialiased; }
-  h1, h2, h3 { @apply font-display; }
-  :focus-visible { outline: 3px solid var(--color-accent); outline-offset: 2px; }
+  h1, h2, h3 { @apply font-serif font-normal; letter-spacing: -0.01em; }
+  :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
   [hidden] { display: none !important; }
+  ::selection { background: var(--color-accent); color: #fff; }
+  * { scrollbar-width: thin; scrollbar-color: #3a3a3f transparent; }
 }
 
-/* Haritadaki bilgi kutusu (MapLibre popup) */
-.maplibregl-popup-content { background: var(--bg) !important; color: var(--ink); border-radius: 14px !important; padding: 14px 16px !important; box-shadow: 0 10px 30px rgb(0 0 0 / .2) !important; }
-.maplibregl-popup-tip { border-top-color: var(--bg) !important; border-bottom-color: var(--bg) !important; }
-.maplibregl-popup-close-button { font-size: 20px; padding: 2px 8px; color: var(--mute); }
+/* --- Tekrar eden parçalar --- */
+@layer components {
+  /* Ince çerçeveli giriş kutusu ve seçim kutusu */
+  .field { @apply min-h-11 rounded-full border border-line bg-surface px-4 text-[15px] text-ink outline-none transition-colors hover:border-[#3a3a3f] focus:border-mute; }
+
+  /* Yuvarlak filtre düğmesi (kategori, grup) */
+  .chip { @apply inline-flex min-h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-line px-3.5 text-[13.5px] text-mute transition-colors hover:border-[#3a3a3f] hover:text-ink; }
+  .chip[aria-pressed="true"] { @apply border-ink bg-ink text-bg; }
+
+  /* Cellocation (şef) rozeti: küçük kırmızı "C" + puan */
+  .chef { @apply inline-flex items-center gap-1 rounded-full border border-accent/50 bg-accent/10 py-px pr-2 pl-px text-[12px] font-semibold text-[#ff8a96] tabular-nums; }
+  .chef::before { content: "C"; @apply grid size-[18px] place-items-center rounded-full bg-accent font-serif text-[13px] leading-none text-white; }
+
+  /* Küçük metin düğmesi */
+  .btn-sm { @apply inline-flex min-h-9 items-center rounded-full border border-line px-3.5 text-[13px] font-medium text-ink no-underline transition-colors hover:bg-surface-2; }
+  .btn-accent { @apply inline-flex min-h-10 items-center rounded-full bg-accent px-4 text-[13.5px] font-semibold text-white no-underline transition-opacity hover:opacity-90; }
+}
+
+/* --- Sayfa geçiş animasyonu (Map ↔ List) ---
+   Tarayıcının View Transitions özelliği: eski görünüm solup kayarken yenisi gelir. */
+::view-transition-old(main) { animation: 180ms ease-in both vt-out; }
+::view-transition-new(main) { animation: 280ms cubic-bezier(.2,.7,.2,1) both vt-in; }
+@keyframes vt-out { to { opacity: 0; transform: translateY(-6px); } }
+@keyframes vt-in { from { opacity: 0; transform: translateY(10px); } }
+
+/* Kartın alttan yumuşakça gelmesi */
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+.rise { animation: rise 260ms cubic-bezier(.2,.7,.2,1) both; }
+
+/* MapLibre'nin küçük kontrollerini koyu temaya uydur */
+.maplibregl-ctrl-group { background: var(--color-surface) !important; border: 1px solid var(--color-line); box-shadow: none !important; }
+.maplibregl-ctrl-group button + button { border-top-color: var(--color-line) !important; }
+.maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: invert(1) opacity(.8); }
+.maplibregl-ctrl-attrib { background: rgb(12 12 13 / .7) !important; color: var(--color-mute) !important; }
+.maplibregl-ctrl-attrib a { color: var(--color-mute) !important; }
+.maplibregl-ctrl-attrib-button { filter: invert(1); }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition: none !important; }
+  *, *::before, *::after, ::view-transition-old(main), ::view-transition-new(main) { animation: none !important; transition: none !important; }
 }

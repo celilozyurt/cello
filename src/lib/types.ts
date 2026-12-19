@@ -33,6 +33,10 @@ export interface Place {
   gcat?: string;
   /** "Geçici olarak kapalı" gibi durum bilgisi */
   closed?: string;
+  /** Cellocation (şef) puanı, 1–10. Kendi deneyimin; Google puanını etkilemez. */
+  chef?: number | null;
+  /** Şefin kısa notu, örn. "Kuzu şiş mutlaka" */
+  chefNote?: string;
 }
 
-export type SortKey = 'name' | 'score' | 'rating' | 'reviews' | 'ilce' | 'cat';
+export type SortKey = 'name' | 'score' | 'rating' | 'reviews' | 'chef' | 'ilce' | 'cat';

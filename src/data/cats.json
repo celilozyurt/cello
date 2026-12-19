@@ -2,109 +2,109 @@
  {
   "id": "kebap",
   "name": "Kebap & Ocakbaşı",
-  "color": "#c62828",
+  "color": "#e0614f",
   "grp": "yemek"
  },
  {
   "id": "doner",
   "name": "Döner & Dürüm",
-  "color": "#e65100",
+  "color": "#e8915a",
   "grp": "yemek"
  },
  {
   "id": "pide",
   "name": "Pide & Lahmacun",
-  "color": "#b8860b",
+  "color": "#d6b25e",
   "grp": "yemek"
  },
  {
   "id": "kofte",
   "name": "Köfte",
-  "color": "#6d4c41",
+  "color": "#b98563",
   "grp": "yemek"
  },
  {
   "id": "ciger",
   "name": "Ciğer & Kokoreç",
-  "color": "#880e4f",
+  "color": "#b5577a",
   "grp": "yemek"
  },
  {
   "id": "burger",
   "name": "Hamburger",
-  "color": "#f9a825",
+  "color": "#e9c46a",
   "grp": "yemek"
  },
  {
   "id": "pizza",
   "name": "Pizza & İtalyan",
-  "color": "#2e7d32",
+  "color": "#7fb069",
   "grp": "yemek"
  },
  {
   "id": "balik",
   "name": "Balık",
-  "color": "#0277bd",
+  "color": "#5fa8d3",
   "grp": "yemek"
  },
  {
   "id": "et",
   "name": "Et & Mangal",
-  "color": "#4e342e",
+  "color": "#a0634a",
   "grp": "yemek"
  },
  {
   "id": "esnaf",
   "name": "Esnaf Lokantası & Ev Yemekleri",
-  "color": "#546e7a",
+  "color": "#8fa3b0",
   "grp": "yemek"
  },
  {
   "id": "kahvalti",
   "name": "Kahvaltı",
-  "color": "#ef6c00",
+  "color": "#f0a35e",
   "grp": "yemek"
  },
  {
   "id": "sokak",
   "name": "Sokak Lezzetleri & Büfe",
-  "color": "#7b1fa2",
+  "color": "#a78bd6",
   "grp": "yemek"
  },
  {
   "id": "tatli",
   "name": "Tatlı & Dondurma",
-  "color": "#d81b60",
+  "color": "#e48fb3",
   "grp": "yemek"
  },
  {
   "id": "kafe",
   "name": "Kafe & Fırın",
-  "color": "#8d6e63",
+  "color": "#b0a089",
   "grp": "yemek"
  },
  {
   "id": "dunya",
   "name": "Dünya Mutfağı",
-  "color": "#00897b",
+  "color": "#4fb3a5",
   "grp": "yemek"
  },
  {
   "id": "meze",
   "name": "Meze & Zeytinyağlı",
-  "color": "#6a8f2a",
+  "color": "#a3b86c",
   "grp": "yemek"
  },
  {
   "id": "tesis",
   "name": "Sosyal Tesisler",
-  "color": "#1565c0",
+  "color": "#6c8ed8",
   "grp": "tesis"
  },
  {
   "id": "gezi",
   "name": "Gezilecek Yerler",
-  "color": "#388e3c",
+  "color": "#6fbf8e",
   "grp": "gezi"
  }
 ]
