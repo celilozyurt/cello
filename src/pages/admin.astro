@@ -30,7 +30,15 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
         <label class="grid gap-1.5 text-[13px] font-semibold">E-posta<input id="email" type="email" autocomplete="username" required class="field" /></label>
         <label class="grid gap-1.5 text-[13px] font-semibold">Şifre<input id="pass" type="password" autocomplete="current-password" required class="field" /></label>
         <button type="submit" class="btn-accent mt-2 justify-center">Giriş yap</button>
+        <button id="forgot" type="button" class="justify-self-start text-[12.5px] font-semibold text-accent-ink hover:underline">Şifremi unuttum / şifre belirle</button>
         <p id="loginErr" class="text-[13px] text-danger" hidden></p>
+      </form>
+      <!-- Davet ya da şifre sıfırlama linkiyle gelince: yeni şifre belirleme -->
+      <form id="pwForm" class="mt-6 grid gap-3" hidden>
+        <label class="grid gap-1.5 text-[13px] font-semibold">Yeni şifre<input id="pw1" type="password" autocomplete="new-password" minlength="8" required class="field" /></label>
+        <label class="grid gap-1.5 text-[13px] font-semibold">Yeni şifre (tekrar)<input id="pw2" type="password" autocomplete="new-password" minlength="8" required class="field" /></label>
+        <button type="submit" class="btn-accent mt-2 justify-center">Şifreyi kaydet ve gir</button>
+        <p id="pwErr" class="text-[13px] text-danger" hidden></p>
       </form>
     </div>
   </section>

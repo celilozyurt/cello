@@ -50,13 +50,18 @@ let isNew = false;
 const F = { q: '', grp: '' as Group | '', chef: false, nochef: false };
 
 // ---------- Giriş ekranları ----------
-function gate(title: string, text: string, login = false) {
+function gate(title: string, text: string, login = false, setPw = false) {
   $('app').hidden = true;
   $('gate').hidden = false;
   $('gateTitle').textContent = title;
   $('gateText').textContent = text;
   $('loginForm').hidden = !login;
+  $('pwForm').hidden = !setPw;
 }
+/** Davet ya da şifre sıfırlama e-postasındaki linkle mi gelindi? (Supabase linki adresin # kısmına type=invite/recovery ekler) */
+const fromEmailLink = /type=(invite|recovery|signup|magiclink)/.test(location.hash);
+const linkError = /error_code=/.test(location.hash) ? (/otp_expired/.test(location.hash) ? 'expired' : 'other') : '';
+const adminUrl = () => `${location.origin}${import.meta.env.BASE_URL.replace(/\/$/, '')}/admin/`;
 
 async function boot() {
   if (!hasDb()) {
@@ -64,8 +69,17 @@ async function boot() {
     return;
   }
   sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true } });
+  if (linkError) {
+    const expired = linkError === 'expired';
+    history.replaceState(null, '', location.pathname);
+    return gate('Link geçersiz', expired ? 'E-postadaki linkin süresi dolmuş ya da daha önce kullanılmış. Aşağıdan "Şifremi unuttum" ile yeni link iste.' : 'Link açılamadı. Aşağıdan "Şifremi unuttum" ile yeni link iste.', true);
+  }
   const { data } = await sb.auth.getSession();
   if (!data.session) return gate('Giriş yap', 'Cellocation paneline sadece yönetici girebilir.', true);
+  if (fromEmailLink) {
+    history.replaceState(null, '', location.pathname);
+    return gate('Şifreni belirle', `${data.session.user.email} için panel şifresi belirle. Bundan sonra bu e-posta ve şifreyle gireceksin.`, false, true);
+  }
   await enter(data.session.user.email ?? '');
 }
 
@@ -85,6 +99,24 @@ $('loginForm').addEventListener('submit', async (e) => {
   err.hidden = true;
   const { data, error } = await sb.auth.signInWithPassword({ email: $<HTMLInputElement>('email').value.trim(), password: $<HTMLInputElement>('pass').value });
   if (error || !data.user) { err.textContent = 'E-posta ya da şifre hatalı.'; err.hidden = false; return; }
+  await enter(data.user.email ?? '');
+});
+$('forgot').addEventListener('click', async () => {
+  const err = $('loginErr');
+  const email = $<HTMLInputElement>('email').value.trim();
+  if (!email) { err.textContent = 'Önce e-posta adresini yaz.'; err.hidden = false; return; }
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: adminUrl() });
+  err.hidden = false;
+  err.textContent = error ? 'Gönderilemedi: ' + error.message : 'E-postana şifre belirleme linki gönderildi. Linke tıklayınca bu sayfa açılır.';
+});
+$('pwForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const err = $('pwErr');
+  const a = $<HTMLInputElement>('pw1').value, b = $<HTMLInputElement>('pw2').value;
+  if (a !== b) { err.textContent = 'İki şifre aynı değil.'; err.hidden = false; return; }
+  const { data, error } = await sb.auth.updateUser({ password: a });
+  if (error || !data.user) { err.textContent = 'Kaydedilemedi: ' + (error?.message ?? ''); err.hidden = false; return; }
+  toast('Şifre kaydedildi');
   await enter(data.user.email ?? '');
 });
 $('logout').addEventListener('click', async () => { await sb.auth.signOut(); location.reload(); });
