@@ -1,6 +1,7 @@
-# Yemek haritam
+# Cellocation
 
-Kayıtlı yemek yerleri, sosyal tesisler ve gezilecek yerler: sokaklı harita ve sıralanabilir liste.
+Seçilmiş restoranlar, sosyal tesisler ve rotalar: **Cellocation Map** (sokaklı harita) ve **Cellocation List** (sıralanabilir liste).
+Google puanının yanında, şefin kendi deneyimine dayanan ayrı bir **Cellocation puanı** (1–10) bulunur; Google puanını etkilemez.
 Yayın adresi: https://celilozyurt.github.io/cello/
 
 ## Kullanılan teknolojiler
@@ -31,7 +32,7 @@ public/              ← olduğu gibi kopyalanan dosyalar (favicon, robots.txt)
 
 ## Kendi bilgisayarında çalıştırmak
 
-Node.js 22 kurulu olmalı.
+Adım adım Windows rehberi: [docs/KURULUM.md](docs/KURULUM.md). Kısaca (Node.js 22 kurulu olmalı):
 
 ```bash
 npm install      # paketleri kur (bir kere)
