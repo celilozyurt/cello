@@ -51,17 +51,21 @@ const sorts: [string, string][] = [
   </header>
 
   <section id="filters" class="mx-auto grid max-w-[1440px] gap-2.5 px-4 py-3 sm:px-6" aria-label="Filtreler">
-    <div class="flex flex-wrap items-center gap-2">
-      <div id="grp" role="group" aria-label="Grup" class="flex gap-1.5"></div>
-      <button id="chefOnly" type="button" class="chip" aria-pressed="false" title="Sadece şefin denediği yerler">
-        <span class="chef !border-0 !bg-transparent !p-0"></span>Şefin seçimi
-      </button>
-      <div class="ml-auto flex min-w-0 flex-[1_1_520px] flex-wrap gap-2 max-sm:flex-[1_1_100%]">
-        <select id="il" class="field min-w-0 flex-1" aria-label="Şehir"></select>
-        <select id="sort" class="field min-w-0 flex-1" aria-label="Sıralama">
+    <div class="flex flex-wrap items-center gap-2 max-md:block">
+      <!-- Grup düğmeleri + Şefin seçimi: mobilde yana kaydırılabilir tek satır -->
+      <div class="flex gap-1.5 max-md:-mx-4 max-md:overflow-x-auto max-md:px-4 max-md:pb-1">
+        <div id="grp" role="group" aria-label="Grup" class="flex gap-1.5"></div>
+        <button id="chefOnly" type="button" class="chip" aria-pressed="false" title="Sadece şefin denediği yerler">
+          <span class="chef !border-0 !bg-transparent !p-0"></span>Şefin seçimi
+        </button>
+      </div>
+      <!-- Arama ve seçimler: masaüstünde aynı satırda, mobilde arama üstte, iki seçim yan yana -->
+      <div class="ml-auto grid min-w-0 grid-cols-2 gap-2 max-md:mt-2 md:flex md:flex-[1_1_480px]">
+        <input id="q" type="search" placeholder="Restoran, ilçe ya da not ara" aria-label="Ara" class="field col-span-2 min-w-0 md:order-3 md:flex-[2_1_200px]" />
+        <select id="il" class="field min-w-0 md:flex-1" aria-label="Şehir"></select>
+        <select id="sort" class="field min-w-0 md:flex-1" aria-label="Sıralama">
           {sorts.map(([v, l]) => <option value={v}>{l}</option>)}
         </select>
-        <input id="q" type="search" placeholder="Restoran, ilçe ya da not ara" aria-label="Ara" class="field min-w-0 flex-[2_1_200px]" />
       </div>
     </div>
     <div id="chips" class="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0"></div>

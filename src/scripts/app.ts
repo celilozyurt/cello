@@ -122,7 +122,7 @@ function renderTable(list: Place[]) {
   $('lEmpty').textContent = 'Bu filtreyle eşleşen yer yok.';
   const td = 'border-b border-line px-3 py-4 align-middle';
   const head = el('thead', {}, el('tr', {}, COLS.map(([l, k, cls]) =>
-    el('th', { scope: 'col', class: `sticky top-0 z-10 border-b border-ink/40 bg-bg p-0 text-[11.5px] font-medium tracking-[.08em] whitespace-nowrap text-mute uppercase ${cls}`, 'aria-sort': k && S.sort === k ? (S.dir > 0 ? 'ascending' : 'descending') : null },
+    el('th', { scope: 'col', lang: 'en', class: `sticky top-0 z-10 border-b border-ink/40 bg-bg p-0 text-[11.5px] font-medium tracking-[.08em] whitespace-nowrap text-mute uppercase ${cls}`, 'aria-sort': k && S.sort === k ? (S.dir > 0 ? 'ascending' : 'descending') : null },
       k ? el('button', {
         type: 'button', class: `min-h-11 px-3 uppercase tracking-[.08em] transition-colors hover:text-ink ${S.sort === k ? 'text-ink' : ''}`,
         onclick: () => { if (S.sort === k) S.dir = (S.dir * -1) as 1 | -1; else { S.sort = k; S.dir = defaultDir(k); } render(); },
