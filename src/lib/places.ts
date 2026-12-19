@@ -24,6 +24,8 @@ export interface Filters {
   grp: Group | 'hepsi';
   cats: Set<string>;
   il: string;
+  /** Seçili ilçe (sadece şehir seçiliyken) */
+  ilce: string;
   q: string;
   /** Sadece şefin puan verdiği yerler */
   chefOnly: boolean;
@@ -38,6 +40,7 @@ export function filterPlaces(all: Place[], f: Filters, catById: Map<string, Cate
     if (f.grp !== 'hepsi' && grp !== f.grp) return false;
     if (f.cats.size && !f.cats.has(p.cat)) return false;
     if (f.il && p.il !== f.il) return false;
+    if (f.ilce && p.ilce !== f.ilce) return false;
     if (f.chefOnly && !hasChef(p)) return false;
     if (q && !lower([p.name, p.ilce, p.il, p.note, p.address, p.gcat, p.chefNote].join(' ')).includes(q)) return false;
     return true;

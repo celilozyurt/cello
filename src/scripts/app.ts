@@ -17,7 +17,8 @@ const PLACES = placesJson as Place[];
 const CATS = catsJson as Category[];
 const catById = new Map(CATS.map((c) => [c.id, c]));
 const colorOf = (p: Place) => catById.get(p.cat)?.color ?? '#888';
-const GROUPS: [Group | 'hepsi', string][] = [['yemek', 'Restoranlar'], ['tesis', 'Sosyal tesisler'], ['gezi', 'Rotalar'], ['hepsi', 'Hepsi']];
+const GROUP_TITLE: Record<Group | 'hepsi', string> = { yemek: 'Cellocation Noktaları', tesis: 'Sosyal Tesisler', gezi: 'Gezi Rotaları', hepsi: 'Tüm yerler' };
+const BASE = import.meta.env.BASE_URL.replace(/\/$/, '');
 const mobile = matchMedia('(max-width: 860px)');
 
 // ---------- Durum ----------
@@ -25,6 +26,7 @@ const S = {
   grp: 'yemek' as Group | 'hepsi',
   cats: new Set<string>(),
   il: '',
+  ilce: '',
   q: '',
   chefOnly: false,
   sort: 'name' as SortKey,
@@ -59,25 +61,66 @@ const current = () => sortPlaces(filterPlaces(PLACES, S, catById), S.sort, S.dir
 
 // ---------- Filtre çubuğu ----------
 function renderFilters() {
-  $('grp').replaceChildren(...GROUPS.map(([k, l]) =>
-    el('button', { type: 'button', class: 'chip', 'aria-pressed': String(S.grp === k), onclick: () => { S.grp = k; S.cats.clear(); fitNext = true; render(); } }, l)));
+  // Üst menüdeki bölümler
+  for (const b of document.querySelectorAll<HTMLButtonElement>('#sections [data-grp]')) b.setAttribute('aria-current', String(b.dataset.grp === S.grp));
 
+  const inGrp = (p: Place) => S.grp === 'hepsi' || catById.get(p.cat)?.grp === S.grp;
+
+  // Şehir: o bölümde yer olan şehirler, çoktan aza
   const cnt = new Map<string, number>();
-  for (const p of PLACES) if (p.il && (S.grp === 'hepsi' || catById.get(p.cat)?.grp === S.grp)) cnt.set(p.il, (cnt.get(p.il) ?? 0) + 1);
+  for (const p of PLACES) if (p.il && inGrp(p)) cnt.set(p.il, (cnt.get(p.il) ?? 0) + 1);
   if (S.il && !cnt.has(S.il)) S.il = '';
   $<HTMLSelectElement>('il').replaceChildren(el('option', { value: '' }, 'Tüm şehirler'),
     ...[...cnt].sort((a, b) => b[1] - a[1]).map(([il, n]) => el('option', { value: il, selected: il === S.il }, `${il} (${n})`)));
 
+  // İlçe: sadece bir şehir seçiliyken görünür
+  const ic = new Map<string, number>();
+  if (S.il) for (const p of PLACES) if (p.il === S.il && p.ilce && inGrp(p)) ic.set(p.ilce, (ic.get(p.ilce) ?? 0) + 1);
+  if (S.ilce && !ic.has(S.ilce)) S.ilce = '';
+  $('ilceWrap').hidden = ic.size < 2;
+  $<HTMLSelectElement>('ilce').replaceChildren(el('option', { value: '' }, 'Tüm ilçeler'),
+    ...[...ic].sort((a, b) => a[0].localeCompare(b[0], 'tr')).map(([n, c]) => el('option', { value: n, selected: n === S.ilce }, `${n} (${c})`)));
+
+  // Mutfak: sadece birden fazla kategorisi olan bölümde (Cellocation Noktaları)
+  const cats = CATS.filter((c) => S.grp === 'hepsi' || c.grp === S.grp);
+  $('catBtn').hidden = cats.length < 2;
+  const n = S.cats.size;
+  $('catTx').textContent = n === 0 ? 'Tüm mutfaklar' : n === 1 ? catById.get([...S.cats][0])!.name : `${n} mutfak`;
+  $('catBtn').toggleAttribute('data-on', n > 0);
   const cc = new Map<string, number>();
-  for (const p of PLACES) if (!S.il || p.il === S.il) cc.set(p.cat, (cc.get(p.cat) ?? 0) + 1);
-  $('chips').replaceChildren(
-    el('button', { type: 'button', class: 'chip', 'aria-pressed': String(!S.cats.size), onclick: () => { S.cats.clear(); fitNext = true; render(); } }, 'Tüm mutfaklar'),
-    ...CATS.filter((c) => S.grp === 'hepsi' || c.grp === S.grp).map((c) =>
-      el('button', { type: 'button', class: 'chip', 'aria-pressed': String(S.cats.has(c.id)), onclick: () => { S.cats.has(c.id) ? S.cats.delete(c.id) : S.cats.add(c.id); fitNext = true; render(); } },
-        dot(c.color), c.name, el('span', { class: 'text-[11.5px] opacity-60 tabular-nums' }, cc.get(c.id) ?? 0))));
+  for (const p of PLACES) if ((!S.il || p.il === S.il) && (!S.ilce || p.ilce === S.ilce)) cc.set(p.cat, (cc.get(p.cat) ?? 0) + 1);
+  $('catList').replaceChildren(...cats.map((c) => {
+    const on = S.cats.has(c.id);
+    return el('button', {
+      type: 'button', role: 'menuitemcheckbox', 'aria-checked': String(on),
+      class: 'flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-[14px] text-ink transition-colors hover:bg-surface-2',
+      onclick: () => { on ? S.cats.delete(c.id) : S.cats.add(c.id); fitNext = true; render(); },
+    },
+      dot(c.color, 10), el('span', { class: 'flex-1' }, c.name),
+      el('span', { class: 'text-[12px] text-mute tabular-nums' }, cc.get(c.id) ?? 0),
+      el('span', { class: `grid size-5 place-items-center rounded-md border-[1.5px] text-[12px] ${on ? 'border-accent bg-accent text-white' : 'border-line-2 text-transparent'}`, 'aria-hidden': 'true' }, '✓'));
+  }));
 
   $<HTMLSelectElement>('sort').value = S.sort;
   $('chefOnly').setAttribute('aria-pressed', String(S.chefOnly));
+}
+
+// ---------- Mutfak paneli ----------
+function openCats() {
+  const pop = $('catPop');
+  pop.hidden = false; $('catScrim').hidden = false;
+  $('catBtn').setAttribute('aria-expanded', 'true');
+  if (!mobile.matches) {
+    const r = $('catBtn').getBoundingClientRect();
+    pop.style.top = `${r.bottom + 8}px`;
+    pop.style.left = `${Math.min(r.left, innerWidth - pop.offsetWidth - 16)}px`;
+  } else { pop.style.top = ''; pop.style.left = ''; }
+  pop.classList.remove('rise'); void pop.offsetWidth; pop.classList.add('rise');
+}
+function closeCats() {
+  if ($('catPop').hidden) return;
+  $('catPop').hidden = true; $('catScrim').hidden = true;
+  $('catBtn').setAttribute('aria-expanded', 'false');
 }
 
 // ---------- Yan liste ----------
@@ -112,12 +155,12 @@ function closeDrawer() { $('side').classList.remove('open'); $('scrim').hidden =
 
 // ---------- Tablo (Cellocation List) ----------
 const COLS: [string, SortKey | null, string][] = [
-  ['', null, 'w-10'], ['Restoran', 'name', ''], ['Mutfak', 'cat', 'max-md:hidden'], ['Konum', 'ilce', 'max-sm:hidden'],
+  ['', null, 'w-10'], ['Mekan', 'name', ''], ['Kategori', 'cat', 'max-md:hidden'], ['Konum', 'ilce', 'max-sm:hidden'],
   ['Google', 'rating', 'text-right'], ['Yorum', 'reviews', 'text-right max-sm:hidden'], ['Ağırlıklı', 'score', 'text-right max-md:hidden'],
   ['Mühür', 'chef', 'text-right'], ['', null, 'max-sm:hidden'],
 ];
 function renderTable(list: Place[]) {
-  $('lTitle').textContent = { yemek: 'Restoranlar', tesis: 'Sosyal tesisler', gezi: 'Rotalar', hepsi: 'Tüm yerler' }[S.grp];
+  $('lTitle').textContent = GROUP_TITLE[S.grp];
   $('lEmpty').hidden = list.length > 0;
   $('lEmpty').textContent = 'Bu filtreyle eşleşen yer yok.';
   const td = 'border-b border-line px-3 py-4 align-middle';
@@ -171,18 +214,29 @@ function toggleTheme() {
 let map: MapLibre | null = null;
 let mapReady = false;
 let fitNext = true;
+let firstFit = true;
 
-/** Noktaları ve mühür halkasını haritaya ekler. Tema değişince stil sıfırlandığı için tekrar çağrılır. */
-function addPlaceLayers() {
+/** İlçe sınırları, noktalar ve mühür simgesi. Tema değişince stil sıfırlandığı için tekrar çağrılır. */
+async function addPlaceLayers() {
   const m = map!;
+  const light = isLight();
+  // İlçe sınırları: harita verisinde (OpenMapTiles) zaten var; Türkiye'de ilçeler admin_level 6.
+  // Sadece bir şehir seçiliyken görünür (updateMap ayarlıyor).
+  if (m.getSource('openmaptiles')) {
+    m.addLayer({
+      id: 'ilce-lines', type: 'line', source: 'openmaptiles', 'source-layer': 'boundary', minzoom: 7,
+      filter: ['all', ['==', ['get', 'admin_level'], 6], ['!=', ['get', 'maritime'], 1]],
+      layout: { visibility: 'none', 'line-join': 'round' },
+      paint: {
+        'line-color': light ? 'rgba(36,83,201,.45)' : 'rgba(143,178,242,.5)',
+        'line-width': ['interpolate', ['linear'], ['zoom'], 8, 0.8, 13, 1.8],
+        'line-dasharray': [3, 2],
+      },
+    });
+  }
   m.addSource('places', { type: 'geojson', data: toGeo([]) });
-  // Mühürlü (şefin puan verdiği) yerlerin etrafında ince pirinç halka
-  m.addLayer({
-    id: 'chef-ring', type: 'circle', source: 'places', filter: ['get', 'chef'],
-    paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 8, 7, 14, 13], 'circle-color': 'transparent', 'circle-stroke-color': cssVar('--color-seal'), 'circle-stroke-width': 1.5 },
-  });
   const bg = cssVar('--color-bg');
-  const hi = isLight() ? '#0a0a0a' : '#ffffff';
+  const hi = light ? '#0a0a0a' : '#ffffff';
   m.addLayer({
     id: 'places', type: 'circle', source: 'places',
     paint: {
@@ -194,6 +248,18 @@ function addPlaceLayers() {
   });
   mapReady = true;
   updateMap(current());
+  // Mühürlü yerlerin noktasının sağ üstünde küçük Cellocation simgesi
+  try {
+    if (!m.hasImage('seal')) m.addImage('seal', (await m.loadImage(`${BASE}/brand/mark-64.png`)).data, { pixelRatio: 2 });
+    if (!m.getLayer('seal')) m.addLayer({
+      id: 'seal', type: 'symbol', source: 'places', filter: ['get', 'chef'],
+      layout: {
+        'icon-image': 'seal', 'icon-allow-overlap': true, 'icon-ignore-placement': true,
+        'icon-size': ['interpolate', ['linear'], ['zoom'], 8, 0.55, 14, 0.85],
+        'icon-offset': [14, -14],
+      },
+    });
+  } catch { /* simge yüklenemezse noktalar yine görünür */ }
 }
 
 function initMap() {
@@ -242,6 +308,7 @@ function toGeo(list: Place[]): FeatureCollection {
 function updateMap(list: Place[]) {
   if (!map || !mapReady) return;
   (map.getSource('places') as GeoJSONSource).setData(toGeo(list));
+  if (map.getLayer('ilce-lines')) map.setLayoutProperty('ilce-lines', 'visibility', S.il ? 'visible' : 'none');
   const pts = list.filter((p) => p.lat != null);
   if (fitNext && pts.length && !$('vMap').hidden) {
     fitNext = false;
@@ -249,7 +316,8 @@ function updateMap(list: Place[]) {
     const use = !S.il && ist.length > pts.length * 0.6 ? ist : pts;
     const b = new LngLatBounds();
     use.forEach((p) => b.extend([p.lng!, p.lat!]));
-    map.fitBounds(b, { padding: mobile.matches ? 30 : 60, maxZoom: 15, duration: 0 });
+    map.fitBounds(b, { padding: mobile.matches ? 30 : 60, maxZoom: 15, duration: firstFit ? 0 : 800 });
+    firstFit = false;
   }
 }
 
@@ -313,19 +381,23 @@ function setFull(on: boolean) {
 }
 
 // ---------- Sekmeler ve geçiş animasyonu ----------
+/** Bölüm çizgisini ve Map/List zeminini seçili düğmenin altına kaydırır */
 function moveTabIndicator() {
-  const a = location.hash === '#list' ? $('tList') : $('tMap');
-  const ind = $('tabInd');
-  ind.style.width = `${a.offsetWidth}px`;
-  ind.style.transform = `translateX(${a.offsetLeft}px)`;
+  const sec = document.querySelector<HTMLElement>(`#sections [data-grp="${S.grp}"]`);
+  const si = $('secInd');
+  if (sec) { si.style.width = `${sec.offsetWidth}px`; si.style.transform = `translateX(${sec.offsetLeft}px)`; }
+  const v = location.hash === '#list' ? $('tList') : $('tMap');
+  const vi = $('viewInd');
+  vi.style.width = `${v.offsetWidth}px`;
+  vi.style.transform = `translateX(${v.offsetLeft}px)`;
 }
 function applyRoute() {
   const list = location.hash === '#list';
   $('vMap').hidden = list;
   $('vList').hidden = !list;
   document.querySelector('footer')!.hidden = !list;
-  for (const t of [$('tMap'), $('tList')]) t.removeAttribute('aria-current');
-  (list ? $('tList') : $('tMap')).setAttribute('aria-current', 'page');
+  $('tMap').setAttribute('aria-selected', String(!list));
+  $('tList').setAttribute('aria-selected', String(list));
   moveTabIndicator();
   if (!list) requestAnimationFrame(() => { map?.resize(); updateMap(current()); });
   else { closeDrawer(); window.scrollTo({ top: 0 }); }
@@ -360,7 +432,15 @@ function render() {
 // ---------- Olaylar ----------
 for (const t of [$('tMap'), $('tList')]) t.addEventListener('click', (e) => { e.preventDefault(); go(t.getAttribute('href')!); });
 addEventListener('popstate', routeWithTransition);
-$<HTMLSelectElement>('il').addEventListener('change', (e) => { S.il = (e.target as HTMLSelectElement).value; fitNext = true; render(); });
+$<HTMLSelectElement>('il').addEventListener('change', (e) => { S.il = (e.target as HTMLSelectElement).value; S.ilce = ''; fitNext = true; render(); });
+$<HTMLSelectElement>('ilce').addEventListener('change', (e) => { S.ilce = (e.target as HTMLSelectElement).value; fitNext = true; render(); });
+for (const b of document.querySelectorAll<HTMLButtonElement>('#sections [data-grp]')) b.addEventListener('click', () => {
+  S.grp = b.dataset.grp as Group; S.cats.clear(); fitNext = true; deselect(); render(); moveTabIndicator();
+  b.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+});
+$('catBtn').addEventListener('click', () => ($('catPop').hidden ? openCats() : closeCats()));
+$('catScrim').addEventListener('click', closeCats);
+$('catClear').addEventListener('click', () => { S.cats.clear(); fitNext = true; render(); });
 $<HTMLSelectElement>('sort').addEventListener('change', (e) => { S.sort = (e.target as HTMLSelectElement).value as SortKey; S.dir = defaultDir(S.sort); render(); });
 let qt: number | undefined;
 $<HTMLInputElement>('q').addEventListener('input', (e) => { clearTimeout(qt); qt = window.setTimeout(() => { S.q = (e.target as HTMLInputElement).value; render(); }, 150); });
@@ -370,9 +450,9 @@ $('tog').addEventListener('click', () => setFull(!$('vMap').classList.contains('
 $('listBtn').addEventListener('click', openDrawer);
 $('sideX').addEventListener('click', closeDrawer);
 $('scrim').addEventListener('click', closeDrawer);
-addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeDrawer(); deselect(); } });
+addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeCats(); closeDrawer(); deselect(); } });
 new ResizeObserver(measureHeader).observe($('filters'));
-addEventListener('resize', () => { measureHeader(); moveTabIndicator(); });
+addEventListener('resize', () => { measureHeader(); moveTabIndicator(); closeCats(); });
 
 // ---------- Başlangıç ----------
 if (!['#map', '#list'].includes(location.hash)) history.replaceState(null, '', location.hash === '#liste' ? '#list' : '#map');

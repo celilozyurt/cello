@@ -10,10 +10,12 @@ const P = places as Place[];
 const CT = cats as Category[];
 const grpOf = (p: Place) => CT.find((c) => c.id === p.cat)?.grp ?? 'yemek';
 const stats: [number, string][] = [
-  [P.filter((p) => grpOf(p) === 'yemek').length, 'restoran'],
+  [P.filter((p) => grpOf(p) === 'yemek').length, 'lezzet noktası'],
   [P.filter((p) => grpOf(p) === 'tesis').length, 'sosyal tesis'],
-  [P.filter((p) => grpOf(p) === 'gezi').length, 'rota'],
+  [P.filter((p) => grpOf(p) === 'gezi').length, 'gezi rotası'],
 ];
+// Sitenin kök adresi (/cello): görsel yollarını buna göre kuruyoruz.
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const sorts: [string, string][] = [
   ['name', 'Ad (A-Z)'],
   ['score', 'Ağırlıklı puan'],
@@ -26,61 +28,77 @@ const sorts: [string, string][] = [
 ---
 
 <Base title="Cellocation">
-  <!-- ===== Üst kısım: logo, sekmeler, tema düğmesi ===== -->
-  <header id="top" class="border-b-2 border-line-2 bg-bg">
-    <div class="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-8 px-4 sm:px-6">
-      <a href="#map" class="flex h-[64px] items-center gap-3 text-ink no-underline sm:h-[72px]" aria-label="Cellocation ana sayfa">
-        <!-- Logo: kalkan/altıgen içinde geometrik C -->
-        <svg class="h-[38px] w-[35px] text-accent transition-transform duration-200 hover:scale-105" viewBox="0 0 40 44" fill="none" aria-hidden="true">
-          <path d="M20 2.2L35.2 11V25.2C35.2 28.2 33.6 31 31 32.5L20 41.8L9 32.5C6.4 31 4.8 28.2 4.8 25.2V11L20 2.2Z" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round" />
-          <path d="M20 6.8L31.2 13.3V24.7L20 32.6L8.8 24.7V13.3L20 6.8Z" stroke="currentColor" stroke-width="0.95" stroke-opacity="0.34" stroke-linejoin="round" />
-          <path d="M25.6 15.2L23.5 13.2H17.2L13.6 16.8V22.4L17.2 26H23.5L25.6 24" stroke="var(--color-ink)" stroke-width="2.8" stroke-linecap="square" />
-        </svg>
-        <span lang="en" class="font-display text-[17px] leading-none font-extrabold tracking-[.14em] uppercase sm:text-[18px]">Cellocation</span>
+  <!-- ===== Üst kısım: logo, bölümler, tema düğmesi ===== -->
+  <header id="top" class="border-b border-line bg-bg">
+    <div class="mx-auto grid max-w-[1440px] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-6 px-4 sm:px-8 max-lg:grid-cols-[minmax(0,1fr)_auto]">
+      <a href="#map" class="flex h-[68px] items-center gap-3 text-ink no-underline lg:h-[88px]" aria-label="Cellocation ana sayfa">
+        <img src={`${base}/brand/mark-128.png`} srcset={`${base}/brand/mark-128.png 1x, ${base}/brand/mark-256.png 2x`} alt="" width="48" height="48" class="size-11 transition-transform duration-300 ease-out hover:scale-105 lg:size-12" />
+        <span lang="en" class="font-display text-[18px] leading-none font-extrabold tracking-[.16em] uppercase lg:text-[21px]">Cellocation</span>
       </a>
 
-      <!-- Sekmeler: altında kayan mavi çizgi (tabInd) animasyonla yer değiştirir. Mobilde ikinci satıra iner. -->
-      <nav class="relative flex gap-7 max-sm:order-3 max-sm:w-full" aria-label="Görünüm">
-        <a href="#map" id="tMap" class="tab flex h-12 items-center gap-2 font-display text-[14px] font-semibold text-mute no-underline transition-colors hover:text-ink aria-[current=page]:text-ink sm:h-[72px]">
-          <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" /></svg>
-          Cellocation Map
-        </a>
-        <a href="#list" id="tList" class="tab flex h-12 items-center gap-2 font-display text-[14px] font-semibold text-mute no-underline transition-colors hover:text-ink aria-[current=page]:text-ink sm:h-[72px]">
-          <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01" /></svg>
-          Cellocation List
-        </a>
-        <span id="tabInd" class="pointer-events-none absolute -bottom-[2px] left-0 h-[3px] rounded-full bg-accent transition-[transform,width] duration-300 ease-out" aria-hidden="true"></span>
+      <!-- Bölümler (Michelin'deki Restoranlar / Oteller menüsü gibi). Altındaki mavi çizgi seçilene kayar. -->
+      <nav id="sections" class="relative flex h-full items-stretch justify-center gap-10 max-lg:order-3 max-lg:col-span-2 max-lg:-mx-4 max-lg:justify-start max-lg:gap-7 max-lg:overflow-x-auto max-lg:border-t max-lg:border-line max-lg:px-4 sm:max-lg:-mx-8 sm:max-lg:px-8" aria-label="Bölümler">
+        <button type="button" data-grp="yemek" class="sec"><span class="max-sm:hidden">Cellocation&nbsp;</span>Noktaları</button>
+        <button type="button" data-grp="tesis" class="sec">Sosyal Tesisler</button>
+        <button type="button" data-grp="gezi" class="sec">Gezi Rotaları</button>
+        <span id="secInd" class="pointer-events-none absolute bottom-0 left-0 h-[3px] rounded-t-full bg-accent transition-[transform,width] duration-300 ease-out" aria-hidden="true"></span>
       </nav>
 
-      <!-- Tema düğmesi: varsayılan koyu, tıklayınca açık mod -->
-      <button id="themeBtn" type="button" class="hbtn ml-auto" aria-label="Temayı değiştir">
+      <button id="themeBtn" type="button" class="hbtn justify-self-end" aria-label="Temayı değiştir">
         <svg id="icSun" class="size-[15px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><circle cx="12" cy="12" r="4.2" /><path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41" /></svg>
         <svg id="icMoon" class="hidden size-[15px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" /></svg>
-        <span id="themeTx" class="max-[420px]:hidden">Açık Mod</span>
+        <span id="themeTx" class="max-sm:hidden">Açık Mod</span>
       </button>
     </div>
   </header>
 
-  <section id="filters" class="mx-auto grid max-w-[1440px] grid-cols-[minmax(0,1fr)] gap-2.5 px-4 py-3 sm:px-6" aria-label="Filtreler">
-    <div class="flex flex-wrap items-center gap-2 max-md:block">
-      <!-- Grup düğmeleri + Şefin seçimi: mobilde yana kaydırılabilir tek satır -->
-      <div class="flex gap-1.5 max-md:-mx-4 max-md:overflow-x-auto max-md:px-4 max-md:pb-1">
-        <div id="grp" role="group" aria-label="Grup" class="flex gap-1.5"></div>
-        <button id="chefOnly" type="button" class="chip" aria-pressed="false" title="Sadece Cellocation Mührü almış, bizzat denenmiş yerler">
-          <span class="seal-ic" aria-hidden="true"></span>Mühürlü
-        </button>
-      </div>
-      <!-- Arama ve seçimler: masaüstünde aynı satırda, mobilde arama üstte, iki seçim yan yana -->
-      <div class="ml-auto grid min-w-0 grid-cols-2 gap-2 max-md:mt-2 md:flex md:flex-[1_1_480px]">
-        <input id="q" type="search" placeholder="Restoran, ilçe ya da not ara" aria-label="Ara" class="field col-span-2 min-w-0 md:order-3 md:flex-[2_1_200px]" />
-        <select id="il" class="field min-w-0 md:flex-1" aria-label="Şehir"></select>
-        <select id="sort" class="field min-w-0 md:flex-1" aria-label="Sıralama">
-          {sorts.map(([v, l]) => <option value={v}>{l}</option>)}
-        </select>
-      </div>
+  <!-- ===== Filtre çubuğu: şehir, ilçe, mutfak, mühür, sıralama, arama ve Map/List geçişi ===== -->
+  <section id="filters" class="mx-auto flex max-w-[1440px] flex-wrap items-center gap-2 px-4 py-3.5 sm:px-8 max-md:gap-y-2.5" aria-label="Filtreler">
+    <div class="relative min-w-0 flex-1 md:order-2 md:max-w-[340px]">
+      <svg class="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-mute" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" /></svg>
+      <input id="q" type="search" placeholder="Mekan, ilçe ya da not ara" aria-label="Ara" class="field w-full pl-11" />
     </div>
-    <div id="chips" class="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0"></div>
+
+    <!-- Map / List geçişi: Michelin'deki gibi sonuçların yanında -->
+    <div id="views" role="tablist" aria-label="Görünüm" class="relative flex rounded-full border border-line-2 bg-surface p-1 md:order-4 md:ml-auto">
+      <span id="viewInd" class="absolute top-1 bottom-1 left-0 rounded-full bg-ink transition-[transform,width] duration-300 ease-out" aria-hidden="true"></span>
+      <a href="#map" id="tMap" role="tab" class="view">
+        <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" /></svg>
+        <span class="max-[420px]:sr-only">Map</span>
+      </a>
+      <a href="#list" id="tList" role="tab" class="view">
+        <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01" /></svg>
+        <span class="max-[420px]:sr-only">List</span>
+      </a>
+    </div>
+
+    <!-- Seçimler: mobilde yana kaydırılan tek satır -->
+    <div class="flex min-w-0 gap-2 max-md:-mx-4 max-md:w-[calc(100%+2rem)] max-md:overflow-x-auto max-md:px-4 max-md:pb-0.5 md:order-1">
+      <label class="sel"><span class="sr-only">Şehir</span><select id="il"></select></label>
+      <label id="ilceWrap" class="sel" hidden><span class="sr-only">İlçe</span><select id="ilce"></select></label>
+      <button id="catBtn" type="button" class="chip" aria-haspopup="true" aria-expanded="false" aria-controls="catPop">
+        <span id="catTx">Tüm mutfaklar</span>
+        <svg class="size-3.5 opacity-70" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" /></svg>
+      </button>
+      <button id="chefOnly" type="button" class="chip" aria-pressed="false" title="Sadece Cellocation Mührü almış, bizzat denenmiş yerler">
+        <img src={`${base}/brand/mark-64.png`} alt="" width="20" height="20" class="size-5" />Mühürlü
+      </button>
+      <label class="sel"><span class="sr-only">Sıralama</span><select id="sort">
+        {sorts.map(([v, l]) => <option value={v}>{l}</option>)}
+      </select></label>
+    </div>
   </section>
+
+  <!-- Mutfak seçim paneli (Mutfak düğmesine basınca açılır) -->
+  <div id="catPop" hidden role="dialog" aria-label="Mutfak seçimi"
+    class="fixed z-50 w-[340px] rounded-2xl border border-line-2 bg-surface p-2 shadow-[0_24px_70px_rgb(0_0_0/.35)] max-md:inset-x-0 max-md:bottom-0 max-md:w-auto max-md:rounded-b-none max-md:pb-[max(12px,env(safe-area-inset-bottom))]">
+    <div class="flex items-center justify-between px-3 pt-2 pb-1">
+      <span class="font-display text-[11px] font-bold tracking-[.14em] text-mute uppercase">Mutfak</span>
+      <button id="catClear" type="button" class="text-[12.5px] font-semibold text-accent-ink hover:underline">Tümünü göster</button>
+    </div>
+    <div id="catList" class="max-h-[min(60dvh,440px)] overflow-y-auto overscroll-contain"></div>
+  </div>
+  <div id="catScrim" hidden class="fixed inset-0 z-40 bg-black/40 md:bg-transparent"></div>
 
   <!-- ===== Cellocation Map ===== -->
   <main id="vMap" class="relative grid grid-cols-[minmax(0,390px)_minmax(0,1fr)] border-t border-line [view-transition-name:main] max-[860px]:block [&.full]:grid-cols-[0_minmax(0,1fr)]" style="height:calc(100dvh - var(--hdr, 190px))">
@@ -121,7 +139,10 @@ const sorts: [string, string][] = [
   <!-- ===== Cellocation List ===== -->
   <main id="vList" hidden class="mx-auto max-w-[1440px] px-4 pt-2 pb-20 [view-transition-name:main] sm:px-6">
     <div class="mt-4 mb-6 flex flex-wrap items-end justify-between gap-4">
-      <h2 id="lTitle" class="text-[32px] leading-none tracking-tight sm:text-[44px]">Restoranlar</h2>
+      <div>
+        <p lang="en" class="font-display text-[11px] font-bold tracking-[.16em] text-accent-ink uppercase">Cellocation List</p>
+        <h2 id="lTitle" class="mt-2 text-[32px] leading-none tracking-tight sm:text-[44px]">Cellocation Noktaları</h2>
+      </div>
       <p class="max-w-xl text-[13px] leading-relaxed text-mute">
         <b class="font-medium text-ink">Ağırlıklı puan</b>, az yorumlu yerlerin Google puanını ortalamaya yaklaştırır.
         <span class="seal mx-0.5 align-middle">8,5</span> <b class="font-medium text-ink">Cellocation Mührü</b>, bizzat gidip denediğimiz yerlere verdiğimiz puandır; diğer puanları etkilemez.

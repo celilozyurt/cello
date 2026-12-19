@@ -19,9 +19,9 @@
   --color-line-2: #2e3748;     /* belirgin çizgi / hover */
   --color-ink: #f5f7fa;        /* ana yazı */
   --color-mute: #8a94a6;       /* ikincil yazı */
-  --color-accent: #5b82c7;     /* Cellocation demir mavisi */
-  --color-accent-ink: #9db8e8; /* mavi zemin üstünde okunur yazı */
-  --color-seal: #c9a45c;       /* Mühür (şef puanı) pirinç rengi */
+  --color-accent: #3d74e0;     /* Cellocation mavisi (logodaki C) */
+  --color-accent-ink: #8fb2f2; /* koyu zeminde okunur mavi yazı */
+  --color-seal: #8fb2f2;       /* Mühür (şef puanı) yazı rengi */
   --color-gold: #e3b45f;       /* Google yıldızı */
   --color-danger: #f06b6b;     /* "Kapandı" gibi uyarılar */
 }
@@ -34,9 +34,9 @@ html[data-theme="light"] {
   --color-line-2: #b9c0cc;
   --color-ink: #0a0a0a;
   --color-mute: #5d6570;
-  --color-accent: #1b2a4a;
-  --color-accent-ink: #1b2a4a;
-  --color-seal: #8a6a24;
+  --color-accent: #2453c9;
+  --color-accent-ink: #1d3f9e;
+  --color-seal: #1d3f9e;
   --color-gold: #b7791f;
   --color-danger: #c0392b;
 }
@@ -57,16 +57,29 @@ html[data-theme="light"] {
 /* --- Tekrar eden parçalar --- */
 @layer components {
   /* Ince çerçeveli giriş kutusu ve seçim kutusu */
-  .field { @apply min-h-11 rounded-full border border-line bg-surface px-4 text-[15px] text-ink outline-none transition-colors hover:border-line-2 focus:border-mute; }
+  .field { @apply min-h-10 rounded-full border-[1.5px] border-line bg-surface px-4 text-[14px] text-ink outline-none transition-colors hover:border-line-2 focus:border-mute; }
 
   /* Yuvarlak filtre düğmesi (kategori, grup) */
-  .chip { @apply inline-flex min-h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border-[1.5px] border-line-2 bg-bg px-3.5 text-[12.5px] font-bold text-ink transition-colors hover:bg-surface; }
-  .chip[aria-pressed="true"] { @apply border-ink bg-ink text-bg; }
+  .chip { @apply inline-flex min-h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border-[1.5px] border-line-2 bg-bg px-3.5 text-[12.5px] font-bold text-ink transition-colors hover:bg-surface; }
+  .chip[aria-pressed="true"], .chip[aria-expanded="true"], .chip[data-on] { @apply border-ink bg-ink text-bg; }
 
-  /* Mühür rozeti (şefin Cellocation puanı): logodaki altıgen + puan */
-  .seal { @apply inline-flex items-center gap-1 rounded-full border border-seal/50 bg-seal/10 py-px pr-2 pl-0.5 text-[12px] font-semibold text-seal tabular-nums; }
-  .seal::before { content: ""; @apply block size-[16px] shrink-0 bg-seal; clip-path: polygon(50% 0, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%); }
-  .seal-ic { @apply inline-block size-[14px] shrink-0 bg-seal; clip-path: polygon(50% 0, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%); }
+  /* Mühür rozeti (şefin Cellocation puanı): Cellocation simgesi + puan */
+  .seal { @apply inline-flex items-center gap-1 rounded-full border border-accent/45 bg-accent/12 py-0.5 pr-2.5 pl-0.5 text-[12.5px] font-bold text-seal tabular-nums; }
+  .seal::before { content: ""; @apply block size-[20px] shrink-0 bg-contain bg-center bg-no-repeat; background-image: var(--mark); }
+
+  /* Üst menüdeki bölüm düğmeleri (Cellocation Noktaları, Sosyal Tesisler, Gezi Rotaları) */
+  .sec { @apply relative flex h-12 shrink-0 items-center px-1 font-display text-[14.5px] font-semibold whitespace-nowrap text-mute transition-colors hover:text-ink lg:h-[88px] lg:text-[15px]; }
+  .sec[aria-current="true"] { @apply text-ink; }
+
+  /* Map / List geçiş düğmeleri: seçili olanın altındaki zemin kayar */
+  .view { @apply relative z-10 inline-flex min-h-9 items-center gap-1.5 rounded-full px-4 font-display text-[13px] font-semibold text-mute no-underline transition-colors hover:text-ink; }
+  .view[aria-selected="true"] { @apply text-bg hover:text-bg; }
+
+  /* Hap biçimli seçim kutusu (şehir, ilçe, sıralama) */
+  .sel { @apply relative inline-flex shrink-0; }
+  .sel::after { content: ""; @apply pointer-events-none absolute top-1/2 right-3.5 size-2 -translate-y-[70%] rotate-45 border-r-[1.5px] border-b-[1.5px] border-current opacity-60; }
+  .sel select { @apply min-h-10 appearance-none rounded-full border-[1.5px] border-line-2 bg-bg py-0 pr-9 pl-4 text-[13px] font-bold text-ink outline-none transition-colors hover:bg-surface focus-visible:border-accent; }
+  .sel select option { @apply bg-surface font-normal text-ink; }
 
   /* Üst menüdeki çerçeveli simge düğmesi (tema değiştirici gibi) */
   .hbtn { @apply inline-flex min-h-10 items-center gap-2 rounded-lg border-[1.5px] border-line-2 px-3.5 font-display text-[13px] font-semibold text-ink transition-colors hover:bg-surface-2; }
