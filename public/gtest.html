@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Google bağlantı testi</title>
+<style>body{font:15px system-ui;background:#0b0d11;color:#f5f7fa;max-width:760px;margin:40px auto;padding:0 16px}input{width:100%;padding:10px;border-radius:10px;border:1px solid #2e3748;background:#141820;color:#f5f7fa}button{margin-top:8px;padding:10px 18px;border-radius:10px}pre{background:#141820;padding:16px;border-radius:12px;white-space:pre-wrap;word-break:break-all}.ok{color:#4ade80}.bad{color:#f87171}</style></head>
+<body>
+<h2>Cellocation – Google Places bağlantı testi</h2>
+<p>Google'dan aldığın API anahtarını yapıştırıp <b>Dene</b>'ye bas. Anahtar hiçbir yere kaydedilmez.</p>
+<input id="k" placeholder="AIza..." autocomplete="off"><button id="go">Dene</button>
+<p id="s"></p><pre id="o"></pre>
+<script>
+document.getElementById('go').onclick = async () => {
+  const s = document.getElementById('s');
+  s.textContent = 'Deneniyor…';
+  try {
+    const r = await fetch('https://places.googleapis.com/v1/places:searchText', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': document.getElementById('k').value.trim(), 'X-Goog-FieldMask': 'places.id,places.displayName,places.rating,places.userRatingCount,places.photos.name' },
+      body: JSON.stringify({ textQuery: '8one Burger Beylikdüzü', languageCode: 'tr', maxResultCount: 1 }),
+    });
+    const j = await r.json();
+    s.innerHTML = r.ok ? '<b class="ok">Çalışıyor ✓</b>' : '<b class="bad">Hata: ' + r.status + '</b> (bu sayfanın ekran görüntüsünü Claude\'a gönder)';
+    document.getElementById('o').textContent = JSON.stringify(j, null, 2);
+  } catch (e) { s.textContent = 'Bağlantı hatası: ' + e; }
+};
+</script>
+</body></html>
