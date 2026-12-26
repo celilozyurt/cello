@@ -31,6 +31,7 @@ create table if not exists public.places (
   closed      text not null default '',         -- "Kalıcı olarak kapandı" gibi
   chef        numeric(3,1) check (chef is null or (chef >= 1 and chef <= 10)),  -- Cellocation Mührü
   chef_note   text not null default '',
+  photo       text not null default '',             -- panelden yüklenen fotoğrafın adresi
   updated_at  timestamptz not null default now()
 );
 

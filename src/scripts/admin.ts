@@ -159,7 +159,9 @@ function renderList() {
     onclick: () => openEditor(p),
   },
     el('span', { class: 'min-w-0' },
-      el('span', { class: 'block truncate font-display text-[14.5px] font-semibold text-ink' }, p.name),
+      el('span', { class: 'flex items-center gap-1.5' },
+        el('span', { class: 'truncate font-display text-[14.5px] font-semibold text-ink' }, p.name),
+        p.photo ? el('span', { class: 'shrink-0 text-[11px] text-mute', title: 'Fotoğrafı var' }, '📷') : null),
       el('span', { class: 'mt-0.5 flex items-center gap-1.5 text-[12px] text-mute' }, dot(catById.get(p.cat)?.color ?? '#888'), [catById.get(p.cat)?.name, p.ilce].filter(Boolean).join(' · '))),
     el('span', { class: 'flex flex-col items-end gap-1 text-[12.5px]' },
       p.rating != null ? el('span', { class: 'text-mute tabular-nums' }, '★ ', fmtRating(p.rating)) : null,
@@ -241,6 +243,8 @@ function openEditor(p: Place | null) {
       el('div', { class: 'flex items-center gap-4' }, chefRange, chefOut),
       label('Şefin notu', input('chefNote', e.chefNote, { maxlength: 140, placeholder: 'Örn. Kuzu şiş mutlaka' }), 'Mekan kartında alıntı olarak görünür (en fazla 140 karakter).')),
 
+    photoSection(e),
+
     section('Mekan',
       label('Ad', input('name', e.name, { required: true })),
       el('div', { class: 'grid gap-4 sm:grid-cols-2' },
@@ -275,6 +279,56 @@ function openEditor(p: Place | null) {
   initMiniMap(e);
 }
 
+// ---------- Fotoğraf ----------
+/** Fotoğrafı tarayıcıda küçültür (en uzun kenar 1600 px, JPEG). Telefon fotoğrafları 5-10 MB'dan ~300 KB'a iner. */
+async function shrink(file: File, max = 1600): Promise<Blob> {
+  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height);
+  bmp.close();
+  return new Promise((ok, bad) => c.toBlob((b) => (b ? ok(b) : bad(new Error('küçültülemedi'))), 'image/jpeg', 0.85));
+}
+
+function photoSection(e: Place) {
+  const hidden = el('input', { type: 'hidden', name: 'photo', value: e.photo ?? '' });
+  const img = el('img', { alt: '', class: 'size-full object-cover' });
+  const box = el('div', { class: 'relative grid aspect-[16/9] w-full max-w-[520px] place-items-center overflow-hidden rounded-xl border border-dashed border-line-2 bg-surface text-[13px] text-mute' });
+  const file = el('input', { type: 'file', accept: 'image/*', class: 'hidden' });
+  const pick = el('button', { type: 'button', class: 'btn-accent', onclick: () => file.click() });
+  const remove = el('button', { type: 'button', class: 'btn-sm', onclick: () => { hidden.value = ''; show(); } }, 'Kaldır');
+  const show = (busy = false) => {
+    const u = hidden.value;
+    if (busy) box.replaceChildren('Yükleniyor…');
+    else if (u) { img.src = u; box.replaceChildren(img); }
+    else box.replaceChildren('Henüz fotoğraf yok');
+    pick.textContent = u ? 'Fotoğrafı değiştir' : 'Fotoğraf yükle';
+    remove.hidden = !u || busy;
+  };
+  file.addEventListener('change', async () => {
+    const f = file.files?.[0];
+    file.value = '';
+    if (!f) return;
+    show(true);
+    try {
+      const blob = await shrink(f);
+      const path = `places/${(e.id || 'yeni').replace(/[^\w-]/g, '')}-${Date.now().toString(36)}.jpg`;
+      const { error } = await sb.storage.from('photos').upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' });
+      if (error) throw error;
+      hidden.value = sb.storage.from('photos').getPublicUrl(path).data.publicUrl;
+      toast('Fotoğraf yüklendi, Kaydet\'e basmayı unutma');
+    } catch (err) {
+      toast('Fotoğraf yüklenemedi: ' + ((err as Error).message ?? err), true);
+    }
+    show();
+  });
+  show();
+  return section('Fotoğraf',
+    el('p', { class: '-mt-1 text-[12.5px] text-mute' }, 'Mekan kartının üstünde görünür. Telefondan çektiğin fotoğrafı doğrudan seçebilirsin; site için otomatik küçültülür.'),
+    box, hidden, file, el('div', { class: 'flex gap-2' }, pick, remove));
+}
+
 function closeEditor() {
   editing = null;
   $<HTMLFormElement>('pform').hidden = true;
@@ -296,6 +350,7 @@ $('pform').addEventListener('submit', async (ev) => {
     lat: nOrNull('lat'), lng: nOrNull('lng'),
     rating: nOrNull('rating'), reviews: nOrNull('reviews'), gcat: s('gcat'),
     chef: fd.get('chefOn') ? Number(fd.get('chefRange')) : null, chefNote: s('chefNote'),
+    photo: s('photo'),
   };
   if (!p.name) return toast('Ad boş olamaz', true);
   if (isNew) p.id = parseGoogleUrl(p.url).cid ?? `c${Date.now().toString(36)}`;

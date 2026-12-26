@@ -8,7 +8,7 @@ export interface PlaceRow {
   id: string; name: string; cat: string; lat: number | null; lng: number | null;
   url: string; il: string; ilce: string; address: string; note: string;
   rating: number | null; reviews: number | null; gcat: string; closed: string;
-  chef: number | null; chef_note: string; updated_at?: string;
+  chef: number | null; chef_note: string; photo?: string; updated_at?: string;
 }
 export interface CatRow { id: string; name: string; color: string; grp: Category['grp']; sort_order: number }
 
@@ -18,13 +18,13 @@ export const fromRow = (r: PlaceRow): Place => ({
   id: r.id, name: r.name, cat: r.cat, lat: num(r.lat), lng: num(r.lng), url: r.url ?? '',
   il: r.il ?? '', ilce: r.ilce ?? '', address: r.address ?? '', note: r.note ?? '',
   rating: num(r.rating), reviews: num(r.reviews), gcat: r.gcat ?? '', closed: r.closed ?? '',
-  chef: num(r.chef), chefNote: r.chef_note ?? '',
+  chef: num(r.chef), chefNote: r.chef_note ?? '', photo: r.photo ?? '',
 });
 export const toRow = (p: Place): PlaceRow => ({
   id: p.id, name: p.name.trim(), cat: p.cat, lat: p.lat, lng: p.lng, url: p.url ?? '',
   il: p.il ?? '', ilce: p.ilce ?? '', address: p.address ?? '', note: p.note ?? '',
   rating: p.rating ?? null, reviews: p.reviews ?? null, gcat: p.gcat ?? '', closed: p.closed ?? '',
-  chef: p.chef ?? null, chef_note: p.chefNote ?? '',
+  chef: p.chef ?? null, chef_note: p.chefNote ?? '', photo: p.photo ?? '',
 });
 export const catFromRow = (r: CatRow): Category => ({ id: r.id, name: r.name, color: r.color, grp: r.grp });
 

@@ -146,7 +146,7 @@ const sorts: [string, string][] = [
 
       <!-- Seçilen yerin kartı: masaüstünde sol altta, mobilde alttan açılan sayfa -->
       <article id="card" hidden
-        class="absolute bottom-4 left-4 z-20 w-[360px] rounded-2xl border border-line bg-surface p-5 shadow-[0_20px_60px_rgb(0_0_0/.3)]
+        class="absolute bottom-4 left-4 z-20 max-h-[calc(100%-2rem)] w-[360px] overflow-y-auto overscroll-contain rounded-2xl border border-line bg-surface p-5 max-[860px]:max-h-[85dvh] shadow-[0_20px_60px_rgb(0_0_0/.3)]
         max-[860px]:fixed max-[860px]:inset-x-0 max-[860px]:bottom-0 max-[860px]:w-auto max-[860px]:rounded-b-none max-[860px]:pb-[max(20px,env(safe-area-inset-bottom))]"></article>
     </div>
     <div id="scrim" hidden class="fixed inset-0 z-20 bg-black/50 min-[861px]:hidden"></div>

@@ -37,6 +37,8 @@ export interface Place {
   chef?: number | null;
   /** Şefin kısa notu, örn. "Kuzu şiş mutlaka" */
   chefNote?: string;
+  /** Mekan fotoğrafı (panelden yüklenen, herkese açık adres) */
+  photo?: string;
 }
 
 export type SortKey = 'name' | 'score' | 'rating' | 'reviews' | 'chef' | 'ilce' | 'cat';

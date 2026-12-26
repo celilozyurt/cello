@@ -347,9 +347,13 @@ function updateMap(list: Place[]) {
 function cardContent(p: Place) {
   const c = catById.get(p.cat);
   const u = safeUrl(p.url);
+  const photo = safeUrl(p.photo ?? '');
   return [
-    el('button', { type: 'button', class: 'absolute top-3 right-3 grid size-9 place-items-center rounded-full text-mute hover:bg-surface-2 hover:text-ink', 'aria-label': 'Kapat', onclick: () => deselect() }, '✕'),
+    el('button', { type: 'button', class: 'absolute top-3 right-3 z-10 grid size-9 place-items-center rounded-full bg-surface/80 text-ink backdrop-blur hover:bg-surface-2', 'aria-label': 'Kapat', onclick: () => deselect() }, '✕'),
     el('div', { class: 'mx-auto mb-3 h-1 w-10 rounded-full bg-line min-[861px]:hidden', 'aria-hidden': 'true' }),
+    // Panelden yüklenen mekan fotoğrafı: kartın üstünde, kenardan kenara
+    photo ? el('div', { class: '-mx-5 -mt-5 mb-4 aspect-[16/9] overflow-hidden rounded-t-2xl bg-surface-2 max-[860px]:mt-0 max-[860px]:rounded-none' },
+      el('img', { src: photo, alt: p.name, loading: 'lazy', decoding: 'async', class: 'size-full object-cover opacity-0 transition-opacity duration-500', onload: (e: Event) => (e.target as HTMLElement).classList.remove('opacity-0') })) : null,
     el('div', { class: 'flex items-center gap-2 pr-10 text-[11.5px] tracking-[.08em] text-mute uppercase' }, dot(colorOf(p)), c?.name ?? 'Kategorisiz',
       p.closed ? el('span', { class: 'tracking-normal normal-case text-danger' }, `· ${p.closed}`) : null),
     el('h3', { class: 'mt-2 pr-8 text-[24px] leading-tight text-ink' }, p.name),
