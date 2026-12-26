@@ -62,3 +62,14 @@ Panel → **Yedek** sekmesinden `places.json` indirilebilir. Veritabanına ulaş
 | `src/lib/db.ts` | Veritabanı satırı ↔ site verisi çevirisi, sitenin veriyi okuması |
 | `src/pages/admin.astro` | Panel sayfasının iskeleti |
 | `src/scripts/admin.ts` | Panelin beyni: giriş, mekan formu, konum seçme haritası, kategoriler, yedek |
+
+## Yöneticiler (panelden)
+
+`supabase/03-yoneticiler.sql` çalıştırıldıktan sonra panelde **Yöneticiler** sekmesi açılır:
+
+- E-posta ekle → o e-postayla hesap varsa hemen yönetici olur; yoksa davet listesine girer.
+- Davetli kişi panelde **Davet edildim, hesap oluştur** ile aynı e-postayla kaydolur ve kendiliğinden yönetici olur.
+- Kendini çıkaramazsın (panele kimse giremez hale gelmesin diye).
+
+Supabase ayarı (Authentication → Sign In / Providers → Email): **Allow new users to sign up** açık, **Confirm email** kapalı olmalı.
+Davetli olmayan biri hesap açsa bile hiçbir şeyi değiştiremez; yetkiyi `admins` tablosu belirler.

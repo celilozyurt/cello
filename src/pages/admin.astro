@@ -30,7 +30,10 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
         <label class="grid gap-1.5 text-[13px] font-semibold">E-posta<input id="email" type="email" autocomplete="username" required class="field" /></label>
         <label class="grid gap-1.5 text-[13px] font-semibold">Şifre<input id="pass" type="password" autocomplete="current-password" required class="field" /></label>
         <button type="submit" class="btn-accent mt-2 justify-center">Giriş yap</button>
-        <button id="forgot" type="button" class="justify-self-start text-[12.5px] font-semibold text-accent-ink hover:underline">Şifremi unuttum / şifre belirle</button>
+        <div class="flex flex-wrap justify-between gap-2">
+          <button id="forgot" type="button" class="text-[12.5px] font-semibold text-accent-ink hover:underline">Şifremi unuttum</button>
+          <button id="signup" type="button" class="text-[12.5px] font-semibold text-accent-ink hover:underline">Davet edildim, hesap oluştur</button>
+        </div>
         <p id="loginErr" class="text-[13px] text-danger" hidden></p>
       </form>
       <!-- Davet ya da şifre sıfırlama linkiyle gelince: yeni şifre belirleme -->
@@ -48,6 +51,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
     <nav class="mx-auto flex max-w-[1440px] gap-7 border-b border-line px-4 sm:px-8" aria-label="Panel bölümleri">
       <button type="button" class="sec !h-12" data-tab="places" aria-current="true">Mekanlar</button>
       <button type="button" class="sec !h-12" data-tab="cats" aria-current="false">Kategoriler</button>
+      <button type="button" class="sec !h-12" data-tab="admins" aria-current="false">Yöneticiler</button>
       <button type="button" class="sec !h-12" data-tab="backup" aria-current="false">Yedek</button>
     </nav>
 
@@ -92,6 +96,22 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
         <button id="catNew" type="button" class="btn-accent shrink-0">+ Kategori</button>
       </div>
       <div id="clist" class="grid gap-2"></div>
+    </main>
+
+    <!-- Yöneticiler -->
+    <main id="tabAdmins" hidden class="mx-auto max-w-[760px] px-4 py-8 sm:px-8">
+      <h2 class="text-[26px]">Yöneticiler</h2>
+      <p class="mt-2 text-[14px] leading-relaxed text-mute">
+        Buraya eklediğin kişiler paneli senin gibi kullanabilir. O e-postayla zaten bir hesap varsa (örneğin Cellist üyesiyse) hemen yönetici olur.
+        Hesabı yoksa davet listesine girer: kişi <b class="text-ink">celilozyurt.github.io/cello/admin</b> adresinde <b class="text-ink">Hesap oluştur</b> deyip
+        aynı e-postayla kaydolduğu anda yönetici olur.
+      </p>
+      <form id="admForm" class="mt-6 flex flex-wrap gap-2 rounded-2xl border border-line bg-surface p-3">
+        <input id="admEmail" type="email" required placeholder="E-posta" class="field min-w-0 flex-[2_1_220px] !rounded-xl" aria-label="E-posta" />
+        <input id="admName" placeholder="Ad (isteğe bağlı)" maxlength="40" class="field min-w-0 flex-[1_1_140px] !rounded-xl" aria-label="Ad" />
+        <button type="submit" class="btn-accent shrink-0">Ekle</button>
+      </form>
+      <div id="admList" class="mt-4 grid gap-2"></div>
     </main>
 
     <!-- Yedek -->

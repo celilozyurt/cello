@@ -110,6 +110,18 @@ $('forgot').addEventListener('click', async () => {
   err.hidden = false;
   err.textContent = error ? 'Gönderilemedi: ' + error.message : 'E-postana şifre belirleme linki gönderildi. Linke tıklayınca bu sayfa açılır.';
 });
+// Davet edilen kişi kendi hesabını açar (yönetici yetkisini veritabanı davete bakarak verir)
+$('signup').addEventListener('click', async () => {
+  const err = $('loginErr');
+  const email = $<HTMLInputElement>('email').value.trim();
+  const password = $<HTMLInputElement>('pass').value;
+  err.hidden = false;
+  if (!email || password.length < 8) { err.textContent = 'E-postanı ve en az 8 karakterlik bir şifre yaz, sonra tekrar bas.'; return; }
+  const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: adminUrl() } });
+  if (error) { err.textContent = 'Hesap açılamadı: ' + error.message; return; }
+  if (data.session) { err.hidden = true; await enter(data.user?.email ?? email); return; }
+  err.textContent = 'Hesap açıldı. E-postana gelen onay linkine tıklayınca panele girebilirsin.';
+});
 $('pwForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const err = $('pwErr');
@@ -142,6 +154,8 @@ for (const b of document.querySelectorAll<HTMLButtonElement>('[data-tab]')) b.ad
   $('tabPlaces').hidden = b.dataset.tab !== 'places';
   $('tabCats').hidden = b.dataset.tab !== 'cats';
   $('tabBackup').hidden = b.dataset.tab !== 'backup';
+  $('tabAdmins').hidden = b.dataset.tab !== 'admins';
+  if (b.dataset.tab === 'admins') loadAdmins();
   if (b.dataset.tab === 'places') setTimeout(() => map?.resize(), 50);
 });
 
@@ -431,6 +445,41 @@ function catRow(c: Category, fresh: boolean) {
     color, id, name, grp, el('span', { class: 'w-16 text-right text-[12px] text-mute tabular-nums' }, fresh ? '' : `${count} yer`), save);
 }
 $('catNew').addEventListener('click', () => $('clist').prepend(catRow({ id: '', name: '', color: '#7c8db5', grp: 'yemek' }, true)));
+
+// ---------- Yöneticiler ----------
+interface AdminRow { user_id: string | null; email: string; name: string; pending: boolean }
+async function loadAdmins() {
+  const { data, error } = await sb.rpc('list_admins');
+  if (error) {
+    $('admList').replaceChildren(el('p', { class: 'text-[13px] text-danger' },
+      /list_admins/.test(error.message) ? 'Bu bölüm için Supabase\'de 03-yoneticiler.sql dosyasının çalıştırılması gerekiyor.' : 'Liste okunamadı: ' + error.message));
+    return;
+  }
+  const me = (await sb.auth.getUser()).data.user?.id;
+  $('admList').replaceChildren(...(data as AdminRow[]).map((a) => el('div', { class: 'flex items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3' },
+    el('span', { class: `grid size-9 shrink-0 place-items-center rounded-full font-display text-[14px] font-bold ${a.pending ? 'border border-dashed border-line-2 text-mute' : 'bg-accent text-white'}` }, (a.name || a.email)[0]!.toLocaleUpperCase('tr')),
+    el('span', { class: 'min-w-0 flex-1' },
+      el('span', { class: 'block truncate text-[14px] font-semibold text-ink' }, a.name || a.email.split('@')[0], a.user_id === me ? el('span', { class: 'ml-2 text-[12px] font-normal text-mute' }, '(sen)') : null),
+      el('span', { class: 'block truncate text-[12.5px] text-mute' }, a.email, a.pending ? ' · davet bekliyor' : '')),
+    a.user_id === me ? null : el('button', {
+      type: 'button', class: 'btn-sm !border-danger/50 !text-danger', onclick: async () => {
+        if (!confirm(`${a.email} ${a.pending ? 'daveti iptal edilsin' : 'yöneticilikten çıkarılsın'} mi?`)) return;
+        const { error: e2 } = await sb.rpc('remove_admin', { p_user_id: a.user_id, p_email: a.pending ? a.email : null });
+        if (e2) return toast('Kaldırılamadı: ' + e2.message, true);
+        toast(a.pending ? 'Davet iptal edildi' : 'Yönetici çıkarıldı');
+        loadAdmins();
+      },
+    }, a.pending ? 'İptal' : 'Çıkar'))));
+}
+$('admForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const email = $<HTMLInputElement>('admEmail').value.trim();
+  const { data, error } = await sb.rpc('add_admin', { p_email: email, p_name: $<HTMLInputElement>('admName').value.trim() });
+  if (error) return toast('Eklenemedi: ' + error.message, true);
+  toast(data === 'eklendi' ? 'Yönetici eklendi' : 'Davet listesine eklendi');
+  ($('admForm') as HTMLFormElement).reset();
+  loadAdmins();
+});
 
 // ---------- Yedek ----------
 function download(name: string, data: unknown) {
