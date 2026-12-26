@@ -123,6 +123,38 @@ function openCats() {
   } else { pop.style.top = ''; pop.style.left = ''; }
   pop.classList.remove('rise'); void pop.offsetWidth; pop.classList.add('rise');
 }
+// ---------- Hesap düğmesi ----------
+// Panelde giriş yapıldıysa Supabase oturumu bu tarayıcıda saklanır; ana sayfa onu okuyup baş harfi gösterir.
+function paintAccount() {
+  let email = '';
+  try {
+    const key = Object.keys(localStorage).find((k) => /^sb-.+-auth-token$/.test(k));
+    if (key) email = JSON.parse(localStorage.getItem(key) ?? '{}')?.user?.email ?? '';
+  } catch { /* oturum okunamazsa giriş düğmesi kalır */ }
+  $('loginBtn').hidden = Boolean(email);
+  $('acctBtn').hidden = !email;
+  $('addBtn').hidden = !email;
+  if (email) {
+    $('acctBtn').textContent = email[0]!.toLocaleUpperCase('tr');
+    $('acctBtn').title = email;
+    $('acctEmail').textContent = email;
+  }
+}
+function openAcct() {
+  const pop = $('acctPop');
+  pop.hidden = false; $('catScrim').hidden = false;
+  $('acctBtn').setAttribute('aria-expanded', 'true');
+  const r = $('acctBtn').getBoundingClientRect();
+  pop.style.top = `${r.bottom + 8}px`;
+  pop.style.left = `${Math.max(16, Math.min(r.right - pop.offsetWidth, innerWidth - pop.offsetWidth - 16))}px`;
+  pop.classList.remove('rise'); void pop.offsetWidth; pop.classList.add('rise');
+}
+function closeAcct() {
+  if ($('acctPop').hidden) return;
+  $('acctPop').hidden = true; $('catScrim').hidden = true;
+  $('acctBtn').setAttribute('aria-expanded', 'false');
+}
+
 // ---------- Keşfet menüsü ----------
 function openExplore() {
   const pop = $('explorePop');
@@ -466,7 +498,8 @@ for (const b of document.querySelectorAll<HTMLButtonElement>('#sections [data-gr
   b.scrollIntoView({ inline: 'nearest', block: 'nearest' });
 });
 $('catBtn').addEventListener('click', () => ($('catPop').hidden ? openCats() : closeCats()));
-$('catScrim').addEventListener('click', () => { closeCats(); closeExplore(); });
+$('catScrim').addEventListener('click', () => { closeCats(); closeExplore(); closeAcct(); });
+$('acctBtn').addEventListener('click', () => ($('acctPop').hidden ? openAcct() : closeAcct()));
 $('exploreBtn').addEventListener('click', () => ($('explorePop').hidden ? openExplore() : closeExplore()));
 $('catClear').addEventListener('click', () => { S.cats.clear(); fitNext = true; render(); });
 $<HTMLSelectElement>('sort').addEventListener('change', (e) => { S.sort = (e.target as HTMLSelectElement).value as SortKey; S.dir = defaultDir(S.sort); render(); });
@@ -478,14 +511,15 @@ $('tog').addEventListener('click', () => setFull(!$('vMap').classList.contains('
 $('listBtn').addEventListener('click', openDrawer);
 $('sideX').addEventListener('click', closeDrawer);
 $('scrim').addEventListener('click', closeDrawer);
-addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeCats(); closeExplore(); closeDrawer(); deselect(); } });
+addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeCats(); closeExplore(); closeAcct(); closeDrawer(); deselect(); } });
 new ResizeObserver(measureHeader).observe($('filters'));
-addEventListener('resize', () => { measureHeader(); moveTabIndicator(); closeCats(); closeExplore(); });
+addEventListener('resize', () => { measureHeader(); moveTabIndicator(); closeCats(); closeExplore(); closeAcct(); });
 
 // ---------- Başlangıç ----------
 if (!['#map', '#list'].includes(location.hash)) history.replaceState(null, '', location.hash === '#liste' ? '#list' : '#map');
 try { if (localStorage.getItem('full') && !mobile.matches) setFull(true); } catch { /* yok say */ }
 paintThemeButton();
+paintAccount();
 measureHeader();
 render();
 applyRoute();

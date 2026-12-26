@@ -69,6 +69,8 @@ async function boot() {
     return;
   }
   sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true } });
+  // Ana sayfadaki hesap menüsünden "Çıkış yap"
+  if (location.hash === '#logout') { await sb.auth.signOut(); location.href = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/`; return; }
   if (linkError) {
     const expired = linkError === 'expired';
     history.replaceState(null, '', location.pathname);
@@ -92,6 +94,9 @@ async function enter(email: string) {
   $('gate').hidden = true;
   $('app').hidden = false;
   await loadAll();
+  // Ana sayfadaki hesap menüsünden "Yöneticiler" ile gelindiyse o sekmeyi aç
+  if (location.hash === '#admins') document.querySelector<HTMLButtonElement>('[data-tab="admins"]')?.click();
+  if (location.hash === '#new') openEditor(null);
 }
 
 $('loginForm').addEventListener('submit', async (e) => {
