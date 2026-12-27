@@ -12,6 +12,7 @@ import placesJson from '../data/places.json';
 import catsJson from '../data/cats.json';
 import type { Category, Group, Place, SortKey } from '../lib/types';
 import { loadPublicData } from '../lib/db';
+import * as account from '../lib/account';
 import { defaultDir, filterPlaces, fmtChef, fmtCount, fmtRating, hasChef, hasRating, safeUrl, sortPlaces, weightedScore } from '../lib/places';
 
 // İlk açılışta dosyadaki veri anında gösterilir; veritabanı bağlıysa güncel veri gelince yerine geçer.
@@ -34,7 +35,19 @@ const S = {
   sort: 'name' as SortKey,
   dir: 1 as 1 | -1,
   active: null as string | null,
+  /** Listelerim açıksa hangi bölümü: hepsi, favoriler, puan verilenler */
+  mine: '' as '' | 'all' | 'fav' | 'rated',
 };
+
+// ---------- Üye ve listesi ----------
+let ME: account.Account | null = null;
+let MINE = new Map<string, account.Entry>();
+const myRating = (p: Place) => MINE.get(p.id)?.rating ?? null;
+/** Filtrelerin üzerinde çalıştığı yerler: Listelerim açıksa sadece üyenin listesi */
+const pool = () => !S.mine ? PLACES : PLACES.filter((p) => {
+  const e = MINE.get(p.id);
+  return e != null && (S.mine === 'all' || (S.mine === 'fav' ? e.fav : e.rating != null));
+});
 
 // ---------- Küçük yardımcılar ----------
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -59,7 +72,15 @@ const dot = (color: string, size = 8) => el('i', { class: 'inline-block shrink-0
 const stars = (p: Place) => hasRating(p) ? el('span', { class: 'tabular-nums' }, el('span', { class: 'text-gold' }, '★ '), fmtRating(p.rating)) : null;
 const chefBadge = (p: Place) => hasChef(p) ? el('span', { class: 'seal', title: 'Cellocation Mührü: bizzat denenip verilen puan' }, fmtChef(p.chef)) : null;
 
-const current = () => sortPlaces(filterPlaces(PLACES, S, catById), S.sort, S.dir, catById);
+const current = () => sortPlaces(filterPlaces(pool(), S, catById), S.sort, S.dir, catById, (p) => myRating(p) ?? 0);
+
+let toastT: number | undefined;
+function toast(msg: string) {
+  $('toast').textContent = msg;
+  $('toast').hidden = false;
+  clearTimeout(toastT);
+  toastT = window.setTimeout(() => ($('toast').hidden = true), 3200);
+}
 
 // ---------- Filtre çubuğu ----------
 function renderFilters() {
@@ -70,18 +91,24 @@ function renderFilters() {
   $('exploreBtn').setAttribute('aria-current', String(sub));
   $('exploreTx').textContent = sub ? GROUP_TITLE[S.grp] : 'Keşfet';
 
+  $('mineBtn').setAttribute('aria-current', String(S.mine !== ''));
+  $('mineSeg').hidden = !S.mine;
+  for (const b of document.querySelectorAll<HTMLElement>('#mineSeg [data-mine]')) b.setAttribute('aria-pressed', String(b.dataset.mine === S.mine));
+  $('sort').querySelector<HTMLOptionElement>('[value="mine"]')!.hidden = !ME;
+
+  const all = pool();
   const inGrp = (p: Place) => S.grp === 'hepsi' || catById.get(p.cat)?.grp === S.grp;
 
   // Şehir: o bölümde yer olan şehirler, çoktan aza
   const cnt = new Map<string, number>();
-  for (const p of PLACES) if (p.il && inGrp(p)) cnt.set(p.il, (cnt.get(p.il) ?? 0) + 1);
+  for (const p of all) if (p.il && inGrp(p)) cnt.set(p.il, (cnt.get(p.il) ?? 0) + 1);
   if (S.il && !cnt.has(S.il)) S.il = '';
   $<HTMLSelectElement>('il').replaceChildren(el('option', { value: '' }, 'Tüm şehirler'),
     ...[...cnt].sort((a, b) => b[1] - a[1]).map(([il, n]) => el('option', { value: il, selected: il === S.il }, `${il} (${n})`)));
 
   // İlçe: sadece bir şehir seçiliyken görünür
   const ic = new Map<string, number>();
-  if (S.il) for (const p of PLACES) if (p.il === S.il && p.ilce && inGrp(p)) ic.set(p.ilce, (ic.get(p.ilce) ?? 0) + 1);
+  if (S.il) for (const p of all) if (p.il === S.il && p.ilce && inGrp(p)) ic.set(p.ilce, (ic.get(p.ilce) ?? 0) + 1);
   if (S.ilce && !ic.has(S.ilce)) S.ilce = '';
   $('ilceWrap').hidden = ic.size < 2;
   $<HTMLSelectElement>('ilce').replaceChildren(el('option', { value: '' }, 'Tüm ilçeler'),
@@ -94,7 +121,7 @@ function renderFilters() {
   $('catTx').textContent = n === 0 ? 'Tüm mutfaklar' : n === 1 ? catById.get([...S.cats][0])!.name : `${n} mutfak`;
   $('catBtn').toggleAttribute('data-on', n > 0);
   const cc = new Map<string, number>();
-  for (const p of PLACES) if ((!S.il || p.il === S.il) && (!S.ilce || p.ilce === S.ilce)) cc.set(p.cat, (cc.get(p.cat) ?? 0) + 1);
+  for (const p of all) if ((!S.il || p.il === S.il) && (!S.ilce || p.ilce === S.ilce)) cc.set(p.cat, (cc.get(p.cat) ?? 0) + 1);
   $('catList').replaceChildren(...cats.map((c) => {
     const on = S.cats.has(c.id);
     return el('button', {
@@ -124,22 +151,17 @@ function openCats() {
   pop.classList.remove('rise'); void pop.offsetWidth; pop.classList.add('rise');
 }
 // ---------- Hesap düğmesi ----------
-// Panelde giriş yapıldıysa Supabase oturumu bu tarayıcıda saklanır; ana sayfa onu okuyup baş harfi gösterir.
-function paintAccount() {
-  let email = '';
-  try {
-    const key = Object.keys(localStorage).find((k) => /^sb-.+-auth-token$/.test(k));
-    if (key) email = JSON.parse(localStorage.getItem(key) ?? '{}')?.user?.email ?? '';
-    email = email.replace('@cellocation.local', '');
-  } catch { /* oturum okunamazsa giriş düğmesi kalır */ }
-  $('loginBtn').hidden = Boolean(email);
-  $('acctBtn').hidden = !email;
-  $('addBtn').hidden = !email;
-  if (email) {
-    $('acctBtn').textContent = email[0]!.toLocaleUpperCase('tr');
-    $('acctBtn').title = email;
-    $('acctEmail').textContent = email;
-  }
+/** pending: oturum var ama üye bilgisi henüz gelmedi; baş harfi hemen göster, yönetici düğmelerini bekle */
+function paintAccount(pending = '') {
+  const login = ME?.login ?? account.showLogin(pending);
+  const name = ME?.name ?? login;
+  $('loginBtn').hidden = Boolean(login);
+  $('acctBtn').hidden = !login;
+  $('addBtn').hidden = $('acctAdmin').hidden = !ME?.isAdmin;
+  $('acctBtn').textContent = name.slice(0, 1).toLocaleUpperCase('tr');
+  $('acctBtn').title = name;
+  $('acctName').textContent = name;
+  $('acctLogin').textContent = login;
 }
 function openAcct() {
   const pop = $('acctPop');
@@ -178,6 +200,15 @@ function closeCats() {
   $('catBtn').setAttribute('aria-expanded', 'false');
 }
 
+/** Üyenin favori işareti ve puanı, örn. "♥ 8" */
+function myMark(p: Place) {
+  const e = MINE.get(p.id);
+  return e ? el('span', { class: 'text-[12.5px] font-semibold text-accent-ink tabular-nums', title: 'Senin listen' }, [e.fav ? '♥' : '', e.rating ? `Puanım ${e.rating}` : ''].filter(Boolean).join(' ')) : null;
+}
+const emptyText = () => S.mine && !MINE.size
+  ? 'Listen henüz boş. Bir mekanı açıp favorilerine ekle ya da puan ver, burada görünsün.'
+  : 'Bu filtreyle eşleşen yer yok.';
+
 // ---------- Yan liste ----------
 function renderSide(list: Place[]) {
   const label = $<HTMLSelectElement>('sort').selectedOptions[0]?.textContent ?? '';
@@ -192,7 +223,8 @@ function renderSide(list: Place[]) {
       el('span', { class: 'min-w-0' },
         el('span', { class: 'block truncate font-display text-[15.5px] font-semibold leading-snug text-ink' }, p.name),
         el('span', { class: 'mt-0.5 flex items-center gap-1.5 text-[12.5px] text-mute' }, dot(colorOf(p)), [catById.get(p.cat)?.name, p.ilce].filter(Boolean).join(' · '))),
-      el('span', { class: 'flex flex-col items-end gap-1 text-[13px] text-ink' }, stars(p) ?? el('span', { class: 'text-mute' }, '–'), chefBadge(p)))));
+      el('span', { class: 'flex flex-col items-end gap-1 text-[13px] text-ink' }, stars(p) ?? el('span', { class: 'text-mute' }, '–'), chefBadge(p), myMark(p)))));
+  if (!list.length) $('sideList').append(el('p', { class: 'px-5 py-10 text-center text-[14px] leading-relaxed text-mute' }, emptyText()));
   markSide();
 }
 function markSide(scroll = false) {
@@ -209,17 +241,19 @@ function openDrawer() { $('side').classList.add('open'); $('scrim').hidden = fal
 function closeDrawer() { $('side').classList.remove('open'); $('scrim').hidden = true; }
 
 // ---------- Tablo (Cellocation List) ----------
-const COLS: [string, SortKey | null, string][] = [
+const cols = (): [string, SortKey | null, string][] => [
   ['', null, 'w-10'], ['Mekan', 'name', ''], ['Kategori', 'cat', 'max-md:hidden'], ['Konum', 'ilce', 'max-sm:hidden'],
   ['Google', 'rating', 'text-right'], ['Yorum', 'reviews', 'text-right max-sm:hidden'], ['Ağırlıklı', 'score', 'text-right max-md:hidden'],
-  ['Mühür', 'chef', 'text-right'], ['', null, 'max-sm:hidden'],
+  ['Mühür', 'chef', `text-right ${S.mine ? 'max-sm:hidden' : ''}`],
+  ...(ME ? [['Puanım', 'mine', `text-right ${S.mine ? '' : 'max-sm:hidden'}`] as [string, SortKey, string]] : []),
+  ['', null, 'max-sm:hidden'],
 ];
 function renderTable(list: Place[]) {
-  $('lTitle').textContent = GROUP_TITLE[S.grp];
+  $('lTitle').textContent = S.mine ? 'Listelerim' : GROUP_TITLE[S.grp];
   $('lEmpty').hidden = list.length > 0;
-  $('lEmpty').textContent = 'Bu filtreyle eşleşen yer yok.';
+  $('lEmpty').textContent = emptyText();
   const td = 'border-b border-line px-3 py-4 align-middle';
-  const head = el('thead', {}, el('tr', {}, COLS.map(([l, k, cls]) =>
+  const head = el('thead', {}, el('tr', {}, cols().map(([l, k, cls]) =>
     el('th', { scope: 'col', lang: 'en', class: `sticky top-0 z-10 border-b border-line-2 bg-bg p-0 font-display text-[11px] font-bold tracking-[.08em] whitespace-nowrap text-mute uppercase ${cls}`, 'aria-sort': k && S.sort === k ? (S.dir > 0 ? 'ascending' : 'descending') : null },
       k ? el('button', {
         type: 'button', class: `min-h-11 px-3 uppercase tracking-[.08em] transition-colors hover:text-ink ${S.sort === k ? 'text-ink' : ''}`,
@@ -227,7 +261,7 @@ function renderTable(list: Place[]) {
       }, l, S.sort === k ? (S.dir > 0 ? ' ↑' : ' ↓') : '') : null))));
   const body = el('tbody', {}, list.map((p, i) => {
     const u = safeUrl(p.url);
-    return el('tr', { class: 'cursor-pointer transition-colors hover:bg-surface', onclick: (e: Event) => { if (!(e.target as HTMLElement).closest('a')) openOnMap(p.id); } },
+    return el('tr', { class: 'cursor-pointer transition-colors hover:bg-surface', onclick: (e: Event) => { if (!(e.target as HTMLElement).closest('a, button')) openOnMap(p.id); } },
       el('td', { class: `${td} text-[12px] text-mute tabular-nums` }, String(i + 1).padStart(2, '0')),
       el('td', { class: td },
         el('div', { class: 'font-display text-[16px] font-semibold leading-snug text-ink' }, p.name,
@@ -239,7 +273,9 @@ function renderTable(list: Place[]) {
       el('td', { class: `${td} text-right whitespace-nowrap` }, stars(p) ?? el('span', { class: 'text-mute' }, '–')),
       el('td', { class: `${td} text-right text-mute tabular-nums max-sm:hidden` }, fmtCount(p.reviews)),
       el('td', { class: `${td} text-right text-mute tabular-nums max-md:hidden` }, hasRating(p) ? weightedScore(p).toLocaleString('tr', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '–'),
-      el('td', { class: `${td} text-right` }, chefBadge(p) ?? el('span', { class: 'text-mute' }, '–')),
+      el('td', { class: `${td} text-right ${S.mine ? 'max-sm:hidden' : ''}` }, chefBadge(p) ?? el('span', { class: 'text-mute' }, '–')),
+      ME ? el('td', { class: `${td} text-right whitespace-nowrap ${S.mine ? '' : 'max-sm:hidden'}` },
+        el('span', { class: 'mr-1 font-semibold text-ink tabular-nums' }, myRating(p) ?? ''), favButton(p, true)) : null,
       el('td', { class: `${td} text-right whitespace-nowrap max-sm:hidden` }, u ? el('a', { href: u, target: '_blank', rel: 'noopener', class: 'btn-sm' }, 'Google ↗') : null));
   }));
   $('tbl').replaceChildren(head, body);
@@ -376,6 +412,74 @@ function updateMap(list: Place[]) {
   }
 }
 
+// ---------- Listelerim: favori ve puan ----------
+let saving: Promise<unknown> = Promise.resolve();
+/** Kaydı önce ekranda değiştirir, sonra veritabanına yazar; yazılamazsa eski haline döner. */
+function setEntry(p: Place, change: Partial<account.Entry>) {
+  if (!ME) return openLogin();
+  const me = ME;
+  const before = MINE.get(p.id);
+  const next = { fav: false, rating: null, ...before, ...change };
+  const keep = next.fav || next.rating != null ? next : null;
+  const put = (e: account.Entry | null | undefined) => { e ? MINE.set(p.id, e) : MINE.delete(p.id); render(); refreshCard(); };
+  put(keep);
+  // Art arda dokunuşlar sırayla yazılsın
+  saving = saving.then(() => account.saveEntry(me.userId, p.id, keep)).catch((e: Error) => {
+    if (ME?.userId === me.userId && MINE.get(p.id) === (keep ?? undefined)) put(before);
+    toast(`Kaydedilemedi: ${e.message}`);
+  });
+}
+function favButton(p: Place, small = false) {
+  const on = MINE.get(p.id)?.fav ?? false;
+  return el('button', {
+    type: 'button', 'aria-pressed': String(on), 'aria-label': small ? `${p.name}: ${on ? 'favorilerden çıkar' : 'favorilere ekle'}` : null,
+    class: small
+      ? `inline-grid size-9 place-items-center rounded-full align-middle text-[17px] transition-colors hover:bg-surface-2 ${on ? 'text-accent-ink' : 'text-mute'}`
+      : `btn-sm gap-2 ${on ? '!border-accent !text-accent-ink' : ''}`,
+    onclick: () => setEntry(p, { fav: !on }),
+  }, el('span', { 'aria-hidden': 'true' }, on ? '♥' : '♡'), small ? null : on ? 'Favorilerimde' : 'Favorilere ekle');
+}
+/** Karttaki "senin" bölümün: favori düğmesi ve 1–10 puan */
+function myBox(p: Place) {
+  const r = myRating(p);
+  return el('div', { class: 'mt-4 border-t border-line pt-4' },
+    el('div', { class: 'flex items-center justify-between gap-3' }, favButton(p),
+      el('span', { class: 'text-[13px] text-mute' }, r ? ['Puanım ', el('b', { class: 'text-ink' }, r)] : 'Puan ver')),
+    el('div', { class: 'mt-3 grid grid-cols-10 gap-1', role: 'group', 'aria-label': 'Puanım' }, Array.from({ length: 10 }, (_, i) => i + 1).map((n) =>
+      el('button', {
+        type: 'button', 'aria-pressed': String(n === r), 'aria-label': n === r ? `${n}, puanımı sil` : `${n} puan ver`, title: n === r ? 'Puanımı sil' : null,
+        class: `h-9 rounded-lg border text-[13px] font-semibold tabular-nums transition-colors ${r && n <= r ? 'border-accent bg-accent text-white' : 'border-line-2 text-ink hover:bg-surface-2'}`,
+        onclick: () => setEntry(p, { rating: n === r ? null : n }),
+      }, n))));
+}
+/** Listelerim'i aç; giriş yapılmamışsa önce giriş penceresi */
+function openMine() {
+  closeAcct(); closeExplore();
+  if (!ME) return openLogin(openMine);
+  Object.assign(S, { mine: 'all', grp: 'hepsi', il: '', ilce: '', chefOnly: false });
+  S.cats.clear(); fitNext = true; deselect(); render(); moveTabIndicator();
+}
+
+// ---------- Giriş ve çıkış ----------
+let afterLogin: (() => void) | undefined;
+function openLogin(then?: () => void) {
+  afterLogin = then;
+  $('loginErr').textContent = '';
+  $<HTMLDialogElement>('loginDlg').showModal();
+}
+async function setAccount(a: account.Account | null) {
+  ME = a;
+  MINE = new Map();
+  if (a) {
+    try { MINE = await account.loadEntries(a.userId); }
+    catch (e) { toast(`Listen okunamadı: ${(e as Error).message}`); }
+  } else {
+    if (S.sort === 'mine') { S.sort = 'name'; S.dir = 1; }
+    if (S.mine) { S.mine = ''; S.grp = 'yemek'; fitNext = true; }
+  }
+  paintAccount(); render(); refreshCard(); moveTabIndicator();
+}
+
 // ---------- Yer kartı ----------
 function cardContent(p: Place) {
   const c = catById.get(p.cat);
@@ -396,8 +500,14 @@ function cardContent(p: Place) {
       chefBadge(p)),
     p.chefNote ? el('p', { class: 'mt-3 border-l-2 border-seal pl-3 text-[15px] leading-snug text-seal italic' }, `“${p.chefNote}”`) : null,
     p.note ? el('p', { class: 'mt-3 text-[13.5px] text-mute' }, p.note) : null,
+    myBox(p),
     u ? el('div', { class: 'mt-4' }, el('a', { href: u, target: '_blank', rel: 'noopener', class: 'btn-accent' }, "Google Haritalar'da aç ↗")) : null,
   ];
+}
+/** Açık kartın içeriğini yerinde tazeler (favori ya da puan değişince) */
+function refreshCard() {
+  const p = PLACES.find((x) => x.id === S.active);
+  if (p) $('card').replaceChildren(...cardContent(p).filter((n): n is NonNullable<typeof n> => n != null));
 }
 function select(id: string, move = true) {
   const p = PLACES.find((x) => x.id === id);
@@ -442,7 +552,7 @@ function setFull(on: boolean) {
 // ---------- Sekmeler ve geçiş animasyonu ----------
 /** Bölüm çizgisini ve Map/List zeminini seçili düğmenin altına kaydırır */
 function moveTabIndicator() {
-  const sec = S.grp === 'yemek' ? document.querySelector<HTMLElement>('#sections [data-grp="yemek"]') : $('exploreBtn');
+  const sec = S.mine ? $('mineBtn') : S.grp === 'yemek' ? document.querySelector<HTMLElement>('#sections [data-grp="yemek"]') : $('exploreBtn');
   const si = $('secInd');
   if (sec) { si.style.width = `${sec.offsetWidth}px`; si.style.transform = `translateX(${sec.offsetLeft}px)`; }
   const v = location.hash === '#list' ? $('tList') : $('tMap');
@@ -495,11 +605,31 @@ $<HTMLSelectElement>('il').addEventListener('change', (e) => { S.il = (e.target 
 $<HTMLSelectElement>('ilce').addEventListener('change', (e) => { S.ilce = (e.target as HTMLSelectElement).value; fitNext = true; render(); });
 for (const b of document.querySelectorAll<HTMLButtonElement>('#sections [data-grp], #explorePop [data-grp]')) b.addEventListener('click', () => {
   closeExplore();
-  S.grp = b.dataset.grp as Group; S.cats.clear(); fitNext = true; deselect(); render(); moveTabIndicator();
+  S.mine = ''; S.grp = b.dataset.grp as Group; S.cats.clear(); fitNext = true; deselect(); render(); moveTabIndicator();
   b.scrollIntoView({ inline: 'nearest', block: 'nearest' });
 });
 $('catBtn').addEventListener('click', () => ($('catPop').hidden ? openCats() : closeCats()));
 $('catScrim').addEventListener('click', () => { closeCats(); closeExplore(); closeAcct(); });
+$('mineBtn').addEventListener('click', openMine);
+$('acctMine').addEventListener('click', openMine);
+for (const b of document.querySelectorAll<HTMLElement>('#mineSeg [data-mine]')) b.addEventListener('click', () => { S.mine = b.dataset.mine as typeof S.mine; fitNext = true; render(); });
+$('loginBtn').addEventListener('click', () => openLogin());
+$('loginX').addEventListener('click', () => $<HTMLDialogElement>('loginDlg').close());
+$('loginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = e.currentTarget as HTMLFormElement;
+  const btn = form.querySelector('button')!;
+  btn.disabled = true;
+  $('loginErr').textContent = '';
+  try {
+    await setAccount(await account.signIn($<HTMLInputElement>('login').value, $<HTMLInputElement>('pass').value));
+    form.reset();
+    $<HTMLDialogElement>('loginDlg').close();
+    afterLogin?.();
+  } catch (err) { $('loginErr').textContent = (err as Error).message; }
+  btn.disabled = false;
+});
+$('acctOut').addEventListener('click', async () => { closeAcct(); await account.signOut(); await setAccount(null); });
 $('acctBtn').addEventListener('click', () => ($('acctPop').hidden ? openAcct() : closeAcct()));
 $('exploreBtn').addEventListener('click', () => ($('explorePop').hidden ? openExplore() : closeExplore()));
 $('catClear').addEventListener('click', () => { S.cats.clear(); fitNext = true; render(); });
@@ -512,7 +642,7 @@ $('tog').addEventListener('click', () => setFull(!$('vMap').classList.contains('
 $('listBtn').addEventListener('click', openDrawer);
 $('sideX').addEventListener('click', closeDrawer);
 $('scrim').addEventListener('click', closeDrawer);
-addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeCats(); closeExplore(); closeAcct(); closeDrawer(); deselect(); } });
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$<HTMLDialogElement>('loginDlg').open) { closeCats(); closeExplore(); closeAcct(); closeDrawer(); deselect(); } });
 new ResizeObserver(measureHeader).observe($('filters'));
 addEventListener('resize', () => { measureHeader(); moveTabIndicator(); closeCats(); closeExplore(); closeAcct(); });
 
@@ -520,7 +650,7 @@ addEventListener('resize', () => { measureHeader(); moveTabIndicator(); closeCat
 if (!['#map', '#list'].includes(location.hash)) history.replaceState(null, '', location.hash === '#liste' ? '#list' : '#map');
 try { if (localStorage.getItem('full') && !mobile.matches) setFull(true); } catch { /* yok say */ }
 paintThemeButton();
-paintAccount();
+paintAccount(account.storedEmail());
 measureHeader();
 render();
 applyRoute();
@@ -530,4 +660,6 @@ loadPublicData().then((d) => {
   PLACES = d.places; CATS = d.cats; catById = new Map(CATS.map((c) => [c.id, c]));
   render();
 });
+// Bu tarayıcıda oturum varsa (Cellist'te açılmış olsa bile) üyeyi ve listesini getir
+if (account.storedEmail()) account.currentAccount().then(setAccount, (e: Error) => { paintAccount(); toast(`Hesabın okunamadı: ${e.message}`); });
 document.fonts?.ready.then(moveTabIndicator);

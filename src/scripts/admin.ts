@@ -9,6 +9,7 @@ import mapWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
 import { SUPABASE_KEY, SUPABASE_URL, hasDb } from '../lib/config';
+import { newPassword, showLogin, slug, toEmail } from '../lib/account';
 import { catFromRow, fromRow, toRow, type CatRow, type PlaceRow } from '../lib/db';
 import { fmtChef, fmtRating, hasChef } from '../lib/places';
 import type { Category, Group, Place } from '../lib/types';
@@ -68,12 +69,10 @@ async function boot() {
     return;
   }
   sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true } });
-  // Ana sayfadaki hesap menüsünden "Çıkış yap"
-  if (location.hash === '#logout') { await sb.auth.signOut(); location.href = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/`; return; }
   if (linkError) {
     const expired = linkError === 'expired';
     history.replaceState(null, '', location.pathname);
-    return gate('Link geçersiz', expired ? 'E-postadaki linkin süresi dolmuş ya da daha önce kullanılmış. Aşağıdan "Şifremi unuttum" ile yeni link iste.' : 'Link açılamadı. Aşağıdan "Şifremi unuttum" ile yeni link iste.', true);
+    return gate('Link geçersiz', expired ? 'E-postadaki linkin süresi dolmuş ya da daha önce kullanılmış. Aşağıdan şifrenle gir.' : 'Link açılamadı. Aşağıdan şifrenle gir.', true);
   }
   const { data } = await sb.auth.getSession();
   if (!data.session) return gate('Giriş yap', 'Cellocation paneline sadece yönetici girebilir.', true);
@@ -85,32 +84,28 @@ async function boot() {
 }
 
 async function enter(email: string) {
-  $('who').textContent = email.replace('@cellocation.local', '');
+  $('who').textContent = showLogin(email);
   $('logout').hidden = false;
   const { data: adm, error: admErr } = await sb.from('admins').select('user_id').maybeSingle();
   if (admErr) return gate('Veritabanı hatası', `Yönetici kontrolü yapılamadı: ${admErr.message} (${admErr.code ?? ''}). Bu mesajı Claude'a gönder.`);
-  if (!adm) return gate('Yetki yok', `${email} hesabı yönetici olarak tanımlı değil. docs/PANEL.md'deki "kendini yönetici yap" adımını çalıştırman gerekiyor.`);
+  if (!adm) return gate('Yetki yok', `Panel sadece site sahibine açık. ${showLogin(email)} hesabıyla ana sayfadan favori ekleyip puan verebilirsin.`);
   $('gate').hidden = true;
   $('app').hidden = false;
   await loadAll();
-  // Ana sayfadaki hesap menüsünden "Yöneticiler" ile gelindiyse o sekmeyi aç
-  if (location.hash === '#admins') document.querySelector<HTMLButtonElement>('[data-tab="admins"]')?.click();
+  // Ana sayfadaki hesap menüsünden "Üyeler" ile gelindiyse o sekmeyi aç
+  if (location.hash === '#members') document.querySelector<HTMLButtonElement>('[data-tab="members"]')?.click();
   if (location.hash === '#new') openEditor(null);
-  if (location.hash === '#password') { document.querySelector<HTMLButtonElement>('[data-tab="admins"]')?.click(); setTimeout(() => $('myPw').scrollIntoView({ behavior: 'smooth' }), 300); }
+  if (location.hash === '#password') { document.querySelector<HTMLButtonElement>('[data-tab="members"]')?.click(); setTimeout(() => $('myPw').scrollIntoView({ behavior: 'smooth' }), 300); }
 }
 
 $('loginForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const err = $('loginErr');
   err.hidden = true;
-  const id = $<HTMLInputElement>('email').value.trim().toLocaleLowerCase('en');
-  // Kullanıcı adıyla girişte arka plandaki adresi tamamla (kullaniciadi@cellocation.local)
-  const email = id.includes('@') ? id : `${id}@cellocation.local`;
+  const email = toEmail($<HTMLInputElement>('email').value);
   const { data, error } = await sb.auth.signInWithPassword({ email, password: $<HTMLInputElement>('pass').value });
   if (error || !data.user) {
-    // Gerçek hatayı da göster: "Invalid login credentials" dışındaki her şey kurulum sorunudur
-    const bad = !error || /invalid login credentials/i.test(error.message);
-    err.textContent = bad ? `Kullanıcı adı ya da şifre hatalı. (${email} denendi)` : `Giriş yapılamadı: ${error.message} (${email})`;
+    err.textContent = !error || error.code === 'invalid_credentials' ? 'Kullanıcı adı ya da şifre hatalı.' : `Giriş yapılamadı: ${error.message}`;
     err.hidden = false;
     return;
   }
@@ -126,7 +121,7 @@ $('pwForm').addEventListener('submit', async (e) => {
   toast('Şifre kaydedildi');
   await enter(data.user.email ?? '');
 });
-$('logout').addEventListener('click', async () => { await sb.auth.signOut(); location.reload(); });
+$('logout').addEventListener('click', async () => { await sb.auth.signOut({ scope: 'local' }); location.reload(); });
 
 // ---------- Veri ----------
 async function loadAll() {
@@ -148,8 +143,8 @@ for (const b of document.querySelectorAll<HTMLButtonElement>('[data-tab]')) b.ad
   $('tabPlaces').hidden = b.dataset.tab !== 'places';
   $('tabCats').hidden = b.dataset.tab !== 'cats';
   $('tabBackup').hidden = b.dataset.tab !== 'backup';
-  $('tabAdmins').hidden = b.dataset.tab !== 'admins';
-  if (b.dataset.tab === 'admins') loadAdmins();
+  $('tabMembers').hidden = b.dataset.tab !== 'members';
+  if (b.dataset.tab === 'members') loadMembers();
   if (b.dataset.tab === 'places') setTimeout(() => map?.resize(), 50);
 });
 
@@ -440,71 +435,98 @@ function catRow(c: Category, fresh: boolean) {
 }
 $('catNew').addEventListener('click', () => $('clist').prepend(catRow({ id: '', name: '', color: '#7c8db5', grp: 'yemek' }, true)));
 
-// ---------- Yöneticiler ----------
-interface AdminRow { user_id: string | null; username: string; email: string; name: string; is_owner: boolean; pending: boolean }
-async function loadAdmins() {
-  const { data, error } = await sb.rpc('list_admins');
-  if (error) {
-    $('admList').replaceChildren(el('p', { class: 'text-[13px] text-danger' },
-      /list_admins|is_owner|function/.test(error.message) ? 'Bu bölüm için Supabase\'de 04-kullanicilar.sql dosyasının çalıştırılması gerekiyor.' : 'Liste okunamadı: ' + error.message));
-    return;
-  }
-  const rows = data as AdminRow[];
-  const meUser = (await sb.auth.getUser()).data.user;
-  const me = meUser?.id;
-  $('myEmail').textContent = meUser?.email?.replace('@cellocation.local', '') ?? '';
-  // Eski kurulumda (04 çalışmadan) is_owner gelmez; o durumda kullanıcı ekleme gizlenir
-  const iAmOwner = rows.some((r) => r.user_id === me && r.is_owner);
-  $('admForm').hidden = !iAmOwner;
-  $('admIntro').hidden = !iAmOwner;
-  $('admOnlyOwner').hidden = iAmOwner || !('is_owner' in (rows[0] ?? {}));
-  if (!('is_owner' in (rows[0] ?? {}))) {
-    $('admList').replaceChildren(el('p', { class: 'text-[13px] text-danger' }, 'Bu bölüm için Supabase\'de 04-kullanicilar.sql dosyasının çalıştırılması gerekiyor.'));
-    return;
-  }
-  $('admList').replaceChildren(...rows.map((a) => {
-    const label = a.name || a.username;
+// ---------- Üyeler (Cellist ile ortak) ----------
+interface MemberRow { user_id: string; name: string; login: string; is_admin: boolean; last_sign_in_at: string | null }
+const MEMBER_ERRORS: Record<string, string> = {
+  'yetki yok': 'Bunu sadece yönetici yapabilir.',
+  'e-posta hatali': 'Kullanıcı adı ya da e-posta hatalı görünüyor.',
+  'sifre hatali': 'Şifre en az 8 karakter olmalı ve çok uzun olmamalı.',
+  'yonetici hesabi': 'Bu yönetici hesabı, buradan değişmez.',
+  'uye yok': 'Bu üye artık yok. Sayfayı yenile.',
+};
+/** Üye fonksiyonları Cellist'in SQL dosyasından gelir (cellist-son.sql); yetkiyi veritabanı denetler. */
+async function memberRpc<T>(name: string, args: Record<string, string> = {}): Promise<T> {
+  const { data, error } = await sb.rpc(name, args);
+  if (error?.code === 'PGRST202') throw new Error('Önce cellist-son.sql dosyasını Supabase\'de bir kez çalıştır.');
+  if (error) throw new Error(MEMBER_ERRORS[error.message] ?? error.message);
+  return data as T;
+}
+/** Üyeye gönderilecek bilgileri kopyalanabilir kutuda gösterir */
+function shareLogin(title: string, login: string, pass: string) {
+  const site = `${location.origin}${import.meta.env.BASE_URL.replace(/\/$/, '')}/`;
+  $('memCardTitle').textContent = title;
+  $('memCardText').textContent = `Site: ${site}\nKullanıcı adı: ${login}\nŞifre: ${pass}`;
+  $('memCopy').textContent = 'Kopyala';
+  $('memCard').hidden = false;
+  $('memCard').scrollIntoView({ block: 'nearest' });
+}
+$('memCopy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText($('memCardText').textContent!); $('memCopy').textContent = 'Kopyalandı'; }
+  catch { getSelection()?.selectAllChildren($('memCardText')); $('memCopy').textContent = 'Seçildi, Ctrl + C ile kopyala'; }
+});
+
+async function loadMembers() {
+  if (!$<HTMLInputElement>('memPass').value) $<HTMLInputElement>('memPass').value = newPassword();
+  $('myEmail').textContent = showLogin((await sb.auth.getSession()).data.session?.user.email ?? '');
+  let rows: MemberRow[];
+  try { rows = await memberRpc<MemberRow[]>('cl_users'); }
+  catch (e) { $('memList').replaceChildren(el('p', { class: 'text-[13px] text-danger' }, (e as Error).message)); return; }
+  /** Düğmeye basılınca işi yapar, hata olursa bildirir */
+  const act = (label: string, run: () => Promise<void>, cls = '') => el('button', {
+    type: 'button', class: `btn-sm ${cls}`, onclick: () => run().catch((e: Error) => toast('Olmadı: ' + e.message, true)),
+  }, label);
+  $('memList').replaceChildren(...rows.map((m) => {
+    const login = showLogin(m.login);
+    const seen = m.last_sign_in_at
+      ? `Son giriş: ${new Date(m.last_sign_in_at).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })}`
+      : 'Henüz giriş yapmadı';
     return el('div', { class: 'flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3' },
-      el('span', { class: `grid size-9 shrink-0 place-items-center rounded-full font-display text-[14px] font-bold ${a.pending ? 'border border-dashed border-line-2 text-mute' : 'bg-accent text-white'}` }, label[0]!.toLocaleUpperCase('tr')),
-      el('span', { class: 'min-w-0 flex-1' },
-        el('span', { class: 'block truncate text-[14px] font-semibold text-ink' }, label,
-          a.is_owner ? el('span', { class: 'ml-2 rounded-full border border-accent/50 px-2 py-px text-[11px] font-semibold text-accent-ink' }, 'site sahibi') : null,
-          a.user_id === me ? el('span', { class: 'ml-2 text-[12px] font-normal text-mute' }, '(sen)') : null),
-        el('span', { class: 'block truncate text-[12.5px] text-mute' }, a.pending ? `${a.email} · eski davet, silebilirsin` : a.username)),
-      iAmOwner && !a.pending ? el('button', {
-        type: 'button', class: 'btn-sm', onclick: async () => {
-          const pw = prompt(`${label} için yeni şifre (en az 8 karakter):`);
-          if (!pw) return;
-          const { error: e2 } = await sb.rpc('set_user_password', { p_user_id: a.user_id, p_password: pw });
-          if (e2) return toast('Değiştirilemedi: ' + e2.message, true);
-          toast(a.user_id === me ? 'Şifren değiştirildi' : 'Şifre değiştirildi. Yeni şifreyi kişiye ilet.');
-        },
-      }, 'Şifre belirle') : null,
-      iAmOwner && !a.is_owner ? el('button', {
-        type: 'button', class: 'btn-sm !border-danger/50 !text-danger', onclick: async () => {
-          if (!confirm(a.pending ? `${a.email} daveti silinsin mi?` : `${label} çıkarılsın mı? Artık panele giremez.`)) return;
-          const { error: e2 } = await sb.rpc('remove_admin', { p_user_id: a.user_id, p_email: a.pending ? a.email : null });
-          if (e2) return toast('Kaldırılamadı: ' + e2.message, true);
-          toast(a.pending ? 'Davet silindi' : 'Çıkarıldı');
-          loadAdmins();
-        },
-      }, a.pending ? 'Sil' : 'Çıkar') : null);
+      el('span', { class: 'grid size-9 shrink-0 place-items-center rounded-full bg-accent font-display text-[14px] font-bold text-white' }, m.name.slice(0, 1).toLocaleUpperCase('tr')),
+      el('span', { class: 'min-w-0 flex-1 basis-[180px]' },
+        el('span', { class: 'block truncate text-[14px] font-semibold text-ink' }, m.name),
+        el('span', { class: 'block text-[12.5px] [overflow-wrap:anywhere] text-mute' }, `${login} · ${seen}`)),
+      m.is_admin ? el('span', { class: 'text-[13px] font-semibold text-accent-ink' }, 'Yönetici') : el('span', { class: 'flex flex-wrap gap-2' },
+        act('Yeni şifre ver', async () => {
+          if (!confirm(`${m.name} için yeni şifre oluşturulsun mu? Eski şifresi iki sitede de çalışmaz.`)) return;
+          const pass = newPassword();
+          await memberRpc('cl_set_password', { p_user: m.user_id, p_password: pass });
+          shareLogin(`${m.name} için yeni şifre. Bu bilgileri ona gönder:`, login, pass);
+        }),
+        act('Adını değiştir', async () => {
+          const name = prompt('Yeni adı:', m.name)?.trim().slice(0, 40);
+          if (!name || name === m.name) return;
+          await memberRpc('cl_rename_member', { p_user: m.user_id, p_name: name });
+          await loadMembers();
+        }),
+        act('Sil', async () => {
+          if (!confirm(`${m.name} silinsin mi? Cellocation ve Cellist'teki listeleri ve puanları da silinir, geri gelmez.`)) return;
+          await memberRpc('cl_delete_member', { p_user: m.user_id });
+          $('memCard').hidden = true;
+          toast(`${m.name} silindi`);
+          await loadMembers();
+        }, '!border-danger/50 !text-danger')));
   }));
 }
 
-$('admForm').addEventListener('submit', async (e) => {
+// Kullanıcı adı elle değiştirilmediyse addan kendiliğinden oluşur
+let loginTouched = false;
+$('memLogin').addEventListener('input', (e) => { loginTouched = (e.target as HTMLInputElement).value !== ''; });
+$('memName').addEventListener('input', (e) => { if (!loginTouched) $<HTMLInputElement>('memLogin').value = slug((e.target as HTMLInputElement).value); });
+$('memForm').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const id = $<HTMLInputElement>('admEmail').value.trim();
-  const name = $<HTMLInputElement>('admName').value.trim();
-  const pass = $<HTMLInputElement>('admPass').value;
-  // "@" varsa var olan bir hesabı (örn. Cellist üyesi) yönetici yap; yoksa kullanıcı adıyla yeni hesap aç
-  const { error } = id.includes('@')
-    ? await sb.rpc('add_admin', { p_email: id, p_name: name })
-    : await sb.rpc('create_user', { p_username: id, p_password: pass, p_name: name });
-  if (error) return toast('Eklenemedi: ' + error.message, true);
-  toast(id.includes('@') ? 'Yönetici yapıldı' : `Hesap açıldı. Kullanıcı adı: ${id.toLocaleLowerCase('en')}. Şifreyi kişiye ilet.`);
-  ($('admForm') as HTMLFormElement).reset();
-  loadAdmins();
+  const form = e.currentTarget as HTMLFormElement;
+  const btn = form.querySelector('button')!;
+  const [name, login, pass] = ['memName', 'memLogin', 'memPass'].map((id) => $<HTMLInputElement>(id).value.trim()) as [string, string, string];
+  if (!login.includes('@') && slug(login).length < 3) return toast('Kullanıcı adı en az 3 harf ya da rakam olmalı', true);
+  btn.disabled = true;
+  try {
+    const made = await memberRpc<string>('cl_create_member', { p_email: toEmail(login), p_name: name, p_password: pass });
+    shareLogin(made === 'yeni' ? `${name} giriş yapabilir. Bu bilgileri ona gönder:` : `Bu hesap zaten vardı, şifresi artık bu. ${name} için bilgiler:`, showLogin(toEmail(login)), pass);
+    form.reset();
+    loginTouched = false;
+    await loadMembers();
+  } catch (err) { toast('Açılamadı: ' + (err as Error).message, true); }
+  btn.disabled = false;
 });
 
 // Kendi şifreni değiştir

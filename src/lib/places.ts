@@ -48,9 +48,10 @@ export function filterPlaces(all: Place[], f: Filters, catById: Map<string, Cate
 }
 
 /** Her sıralama türünün varsayılan yönü: puanlar büyükten küçüğe, adlar A'dan Z'ye. */
-export const defaultDir = (k: SortKey): 1 | -1 => (['score', 'rating', 'reviews', 'chef'].includes(k) ? -1 : 1);
+export const defaultDir = (k: SortKey): 1 | -1 => (['score', 'rating', 'reviews', 'chef', 'mine'].includes(k) ? -1 : 1);
 
-export function sortPlaces(list: Place[], key: SortKey, dir: 1 | -1, catById: Map<string, Category>): Place[] {
+/** mine: üyenin verdiği puanı bulan fonksiyon ("Puanım" sıralaması için) */
+export function sortPlaces(list: Place[], key: SortKey, dir: 1 | -1, catById: Map<string, Category>, mine: (p: Place) => number = () => 0): Place[] {
   const tr = (a?: string, b?: string) => String(a ?? '').localeCompare(String(b ?? ''), 'tr');
   const cmp: Record<SortKey, (a: Place, b: Place) => number> = {
     name: (a, b) => tr(a.name, b.name),
@@ -59,6 +60,7 @@ export function sortPlaces(list: Place[], key: SortKey, dir: 1 | -1, catById: Ma
     reviews: (a, b) => (a.reviews ?? -1) - (b.reviews ?? -1),
     chef: (a, b) => (a.chef ?? -1) - (b.chef ?? -1) || weightedScore(a) - weightedScore(b),
     ilce: (a, b) => tr(a.il + a.ilce, b.il + b.ilce),
+    mine: (a, b) => mine(a) - mine(b),
     cat: (a, b) => tr(catById.get(a.cat)?.name, catById.get(b.cat)?.name) || weightedScore(b) - weightedScore(a),
   };
   return [...list].sort((a, b) => dir * cmp[key](a, b) || tr(a.name, b.name));

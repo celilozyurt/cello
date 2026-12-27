@@ -22,6 +22,7 @@ const sorts: [string, string][] = [
   ['rating', 'Google puanı'],
   ['reviews', 'Yorum sayısı'],
   ['chef', 'Mühür puanı'],
+  ['mine', 'Puanım'],
   ['ilce', 'İlçe'],
   ['cat', 'Kategori'],
 ];
@@ -44,15 +45,16 @@ const sorts: [string, string][] = [
           <span id="exploreTx">Keşfet</span>
           <svg class="size-4 opacity-70 transition-transform duration-200 [[aria-expanded=true]>&]:rotate-180" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" /></svg>
         </button>
+        <button type="button" id="mineBtn" class="sec">Listelerim</button>
         <span id="secInd" class="pointer-events-none absolute bottom-0 left-0 h-[3px] rounded-t-full bg-accent transition-[transform,width] duration-300 ease-out" aria-hidden="true"></span>
       </nav>
 
       <div class="flex items-center gap-2 justify-self-end">
-      <!-- Hesap: giriş yapılmamışsa "Giriş", yapılmışsa baş harf + menü (panel, yöneticiler, çıkış) -->
+      <!-- Hesap: giriş yapılmamışsa kişi simgesi, yapılmışsa baş harf + menü. "Ekle" sadece yöneticide görünür. -->
       <a id="addBtn" hidden href={`${base}/admin/#new`} class="btn-accent max-sm:hidden">Ekle</a>
-      <a id="loginBtn" href={`${base}/admin/`} class="hbtn size-10 justify-center !px-0" aria-label="Giriş yap" title="Giriş yap">
+      <button id="loginBtn" type="button" class="hbtn size-10 justify-center !px-0" aria-label="Giriş yap" title="Giriş yap">
         <svg class="size-[15px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path stroke-linecap="round" d="M4 21c0-4 3.6-7 8-7s8 3 8 7" /></svg>
-      </a>
+      </button>
       <button id="acctBtn" type="button" hidden aria-haspopup="true" aria-expanded="false" aria-controls="acctPop" aria-label="Hesap menüsü"
         class="grid size-10 place-items-center rounded-full bg-accent font-display text-[15px] font-bold text-white ring-2 ring-transparent ring-offset-2 ring-offset-bg transition hover:ring-accent/60 aria-expanded:ring-accent/60"></button>
       <button id="themeBtn" type="button" class="hbtn size-10 justify-center !px-0" aria-label="Temayı değiştir">
@@ -68,9 +70,16 @@ const sorts: [string, string][] = [
   <div id="acctPop" hidden role="menu" class="fixed z-50 w-[280px] rounded-2xl border border-line-2 bg-surface p-2 shadow-[0_24px_70px_rgb(0_0_0/.35)]">
     <div class="border-b border-line px-3 pt-2 pb-3">
       <p class="font-display text-[11px] font-bold tracking-[.14em] text-mute uppercase">Hesap</p>
-      <p id="acctEmail" class="mt-1 truncate text-[13.5px] font-semibold text-ink"></p>
+      <p id="acctName" class="mt-1 truncate text-[14px] font-semibold text-ink"></p>
+      <p id="acctLogin" class="truncate text-[12.5px] text-mute"></p>
     </div>
-    <a role="menuitem" href={`${base}/admin/#new`} class="xitem mt-1 no-underline">
+    <button type="button" role="menuitem" id="acctMine" class="xitem mt-1">
+      <svg class="size-5 text-accent-ink" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 20.5S3.5 15.6 3.5 9.3A4.7 4.7 0 0112 6.6a4.7 4.7 0 018.5 2.7c0 6.3-8.5 11.2-8.5 11.2z" /></svg>
+      <span><b class="block font-display text-[14px] font-semibold text-ink">Listelerim</b><span class="text-[12px] text-mute">Favorilerin ve verdiğin puanlar</span></span>
+    </button>
+    <!-- Bu bölümü sadece yönetici görür -->
+    <div id="acctAdmin" hidden>
+    <a role="menuitem" href={`${base}/admin/#new`} class="xitem no-underline">
       <svg class="size-5 text-accent-ink" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" d="M12 5v14M5 12h14" /></svg>
       <span><b class="block font-display text-[14px] font-semibold text-ink">Mekan ekle</b><span class="text-[12px] text-mute">Google linkiyle yeni yer</span></span>
     </a>
@@ -78,19 +87,36 @@ const sorts: [string, string][] = [
       <svg class="size-5 text-accent-ink" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10" /></svg>
       <span><b class="block font-display text-[14px] font-semibold text-ink">Yönetim paneli</b><span class="text-[12px] text-mute">Mekan, Mühür, fotoğraf, kategori</span></span>
     </a>
-    <a role="menuitem" href={`${base}/admin/#admins`} class="xitem no-underline">
+    <a role="menuitem" href={`${base}/admin/#members`} class="xitem no-underline">
       <svg class="size-5 text-accent-ink" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="9" cy="8" r="3.5" /><path stroke-linecap="round" d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.5a3.5 3.5 0 010 7M18.5 14.5c1.8.8 3 2.7 3 5.5" /></svg>
-      <span><b class="block font-display text-[14px] font-semibold text-ink">Yöneticiler</b><span class="text-[12px] text-mute">Kişi ekle, çıkar</span></span>
+      <span><b class="block font-display text-[14px] font-semibold text-ink">Üyeler</b><span class="text-[12px] text-mute">Üye aç, şifre ver, sil</span></span>
     </a>
     <a role="menuitem" href={`${base}/admin/#password`} class="xitem no-underline">
       <svg class="size-5 text-mute" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2" /><path stroke-linecap="round" d="M8 10V7a4 4 0 018 0v3" /></svg>
       <span class="font-display text-[14px] font-semibold text-ink">Şifremi değiştir</span>
     </a>
-    <a role="menuitem" href={`${base}/admin/#logout`} class="xitem no-underline">
+    </div>
+    <button type="button" role="menuitem" id="acctOut" class="xitem">
       <svg class="size-5 text-mute" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17l5-5-5-5M20 12H9M12 21H5a1 1 0 01-1-1V4a1 1 0 011-1h7" /></svg>
       <span class="font-display text-[14px] font-semibold text-ink">Çıkış yap</span>
-    </a>
+    </button>
   </div>
+
+  <!-- Giriş penceresi: hesabı site sahibi açar, Cellist ile aynı kullanıcı adı ve şifre geçerlidir -->
+  <dialog id="loginDlg" aria-labelledby="loginTitle" class="m-auto w-[min(400px,calc(100vw-2rem))] rounded-2xl border border-line-2 bg-surface p-7 text-ink shadow-[0_24px_70px_rgb(0_0_0/.45)] backdrop:bg-black/60">
+    <button id="loginX" type="button" class="absolute top-3 right-3 grid size-9 place-items-center rounded-full hover:bg-surface-2" aria-label="Kapat">✕</button>
+    <h2 id="loginTitle" class="text-[24px]">Giriş yap</h2>
+    <p class="mt-2 text-[13.5px] leading-relaxed text-mute">Favorilerini kaydetmek ve puan vermek için giriş yap. Cellist hesabın burada da geçerli.</p>
+    <form id="loginForm" class="mt-5 grid gap-3">
+      <label class="grid gap-1.5 text-[13px] font-semibold">Kullanıcı adı<input id="login" autocomplete="username" autocapitalize="none" spellcheck="false" required class="field min-w-0" /></label>
+      <label class="grid gap-1.5 text-[13px] font-semibold">Şifre<input id="pass" type="password" autocomplete="current-password" required class="field min-w-0" /></label>
+      <button type="submit" class="btn-accent mt-2 justify-center disabled:opacity-50">Giriş yap</button>
+      <p id="loginErr" class="min-h-5 text-[13px] text-danger" aria-live="polite"></p>
+    </form>
+  </dialog>
+
+  <!-- Kısa bildirim -->
+  <div id="toast" hidden role="status" class="fixed bottom-5 left-1/2 z-50 w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-2xl bg-ink px-5 py-2.5 text-[13.5px] font-semibold text-bg shadow-[0_10px_40px_rgb(0_0_0/.35)]"></div>
 
   <!-- ===== Filtre çubuğu: şehir, ilçe, mutfak, mühür, sıralama, arama ve Map/List geçişi ===== -->
   <section id="filters" class="mx-auto flex max-w-[1440px] flex-wrap items-center gap-2 px-4 py-3.5 sm:px-8 max-md:gap-y-2.5" aria-label="Filtreler">
@@ -114,6 +140,12 @@ const sorts: [string, string][] = [
 
     <!-- Seçimler: mobilde yana kaydırılan tek satır -->
     <div class="flex min-w-0 gap-2 max-md:-mx-4 max-md:w-[calc(100%+2rem)] max-md:overflow-x-auto max-md:px-4 max-md:pb-0.5 md:order-1">
+      <!-- Sadece Listelerim açıkken -->
+      <div id="mineSeg" hidden class="flex shrink-0 gap-2">
+        <button type="button" data-mine="all" class="chip">Tüm listem</button>
+        <button type="button" data-mine="fav" class="chip">♥ Favoriler</button>
+        <button type="button" data-mine="rated" class="chip">Puan verdiklerim</button>
+      </div>
       <label class="sel"><span class="sr-only">Şehir</span><select id="il"></select></label>
       <label id="ilceWrap" class="sel" hidden><span class="sr-only">İlçe</span><select id="ilce"></select></label>
       <button id="catBtn" type="button" class="chip" aria-haspopup="true" aria-expanded="false" aria-controls="catPop">

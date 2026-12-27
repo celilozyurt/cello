@@ -41,4 +41,4 @@ export interface Place {
   photo?: string;
 }
 
-export type SortKey = 'name' | 'score' | 'rating' | 'reviews' | 'chef' | 'ilce' | 'cat';
+export type SortKey = 'name' | 'score' | 'rating' | 'reviews' | 'chef' | 'ilce' | 'cat' | 'mine';

@@ -27,10 +27,9 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
       <h1 id="gateTitle" class="text-[26px]">Giriş yap</h1>
       <p id="gateText" class="mt-2 text-[14px] leading-relaxed text-mute"></p>
       <form id="loginForm" class="mt-6 grid gap-3" hidden>
-        <label class="grid gap-1.5 text-[13px] font-semibold">Kullanıcı adı veya e-posta<input id="email" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required class="field" /></label>
+        <label class="grid gap-1.5 text-[13px] font-semibold">Kullanıcı adı ya da e-posta<input id="email" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required class="field" /></label>
         <label class="grid gap-1.5 text-[13px] font-semibold">Şifre<input id="pass" type="password" autocomplete="current-password" required class="field" /></label>
         <button type="submit" class="btn-accent mt-2 justify-center">Giriş yap</button>
-        <p class="text-[12px] text-mute">Şifreni unuttuysan site sahibinden yenisini iste.</p>
         <p id="loginErr" class="text-[13px] text-danger" hidden></p>
       </form>
       <!-- Davet ya da şifre sıfırlama linkiyle gelince: yeni şifre belirleme -->
@@ -48,7 +47,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
     <nav class="mx-auto flex max-w-[1440px] gap-7 border-b border-line px-4 sm:px-8" aria-label="Panel bölümleri">
       <button type="button" class="sec !h-12" data-tab="places" aria-current="true">Mekanlar</button>
       <button type="button" class="sec !h-12" data-tab="cats" aria-current="false">Kategoriler</button>
-      <button type="button" class="sec !h-12" data-tab="admins" aria-current="false">Yöneticiler</button>
+      <button type="button" class="sec !h-12" data-tab="members" aria-current="false">Üyeler</button>
       <button type="button" class="sec !h-12" data-tab="backup" aria-current="false">Yedek</button>
     </nav>
 
@@ -95,21 +94,26 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
       <div id="clist" class="grid gap-2"></div>
     </main>
 
-    <!-- Yöneticiler -->
-    <main id="tabAdmins" hidden class="mx-auto max-w-[760px] px-4 py-8 sm:px-8">
-      <h2 class="text-[26px]">Yöneticiler</h2>
-      <p id="admIntro" class="mt-2 text-[14px] leading-relaxed text-mute">
-        Kullanıcı adı ve şifre belirleyip kişiyi ekle; hesabı anında açılır, e-posta gerekmez. Kişi panele
-        bu kullanıcı adı ve şifreyle girer. Şifresini unutursa listeden <b class="text-ink">Şifre belirle</b> ile yenilersin.
+    <!-- Üyeler: Cellist ile ortak -->
+    <main id="tabMembers" hidden class="mx-auto max-w-[860px] px-4 py-8 sm:px-8">
+      <h2 class="text-[26px]">Üyeler</h2>
+      <p class="mt-2 text-[14px] leading-relaxed text-mute">
+        Cellist ile ortak liste: burada açtığın üye Cellist'e de, orada açtığın buraya da aynı kullanıcı adı ve şifreyle girer.
+        Üyeler sadece kendi favorilerini ve puanlarını yazar, mekanları değiştiremez.
       </p>
-      <form id="admForm" class="mt-6 grid gap-2 rounded-2xl border border-line bg-surface p-3 sm:grid-cols-[1.4fr_1.2fr_1.4fr_auto]">
-        <input id="admEmail" required placeholder="Kullanıcı adı" autocapitalize="none" spellcheck="false" maxlength="60" class="field min-w-0 !rounded-xl" aria-label="Kullanıcı adı" />
-        <input id="admName" placeholder="Ad (örn. Hilal)" maxlength="40" class="field min-w-0 !rounded-xl" aria-label="Ad" />
-        <input id="admPass" type="text" placeholder="Şifre (en az 8)" autocomplete="off" class="field min-w-0 !rounded-xl" aria-label="Şifre" />
-        <button type="submit" class="btn-accent justify-center">Ekle</button>
+      <form id="memForm" class="mt-6 grid gap-3 rounded-2xl border border-line bg-surface p-4 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end">
+        <label class="grid gap-1.5 text-[13px] font-semibold">Adı<input id="memName" required maxlength="40" autocomplete="off" class="field min-w-0 !rounded-xl" /></label>
+        <label class="grid gap-1.5 text-[13px] font-semibold">Kullanıcı adı<input id="memLogin" required maxlength="80" autocomplete="off" autocapitalize="none" spellcheck="false" class="field min-w-0 !rounded-xl" /></label>
+        <label class="grid gap-1.5 text-[13px] font-semibold">Şifre<input id="memPass" required minlength="8" maxlength="72" autocomplete="off" autocapitalize="none" spellcheck="false" class="field min-w-0 !rounded-xl" /></label>
+        <button type="submit" class="btn-accent justify-center disabled:opacity-50">Üye aç</button>
       </form>
-      <p id="admOnlyOwner" hidden class="mt-6 rounded-2xl border border-line bg-surface p-4 text-[13.5px] text-mute">Kullanıcı ekleme ve çıkarma site sahibine açık.</p>
-      <div id="admList" class="mt-4 grid gap-2"></div>
+      <!-- Üyeye gönderilecek bilgiler -->
+      <div id="memCard" hidden class="mt-3 rounded-2xl border border-line-2 bg-surface p-4">
+        <p id="memCardTitle" class="font-display text-[14px] font-bold"></p>
+        <pre id="memCardText" class="mt-2 font-sans text-[14px] leading-relaxed whitespace-pre-wrap select-all"></pre>
+        <button id="memCopy" type="button" class="btn-sm mt-3">Kopyala</button>
+      </div>
+      <div id="memList" class="mt-4 grid gap-2"></div>
 
       <!-- Kendi şifreni değiştir -->
       <section id="myPw" class="mt-12 border-t border-line pt-8">
