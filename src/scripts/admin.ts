@@ -107,7 +107,13 @@ $('loginForm').addEventListener('submit', async (e) => {
   // Kullanıcı adıyla girişte arka plandaki adresi tamamla (kullaniciadi@cellocation.local)
   const email = id.includes('@') ? id : `${id}@cellocation.local`;
   const { data, error } = await sb.auth.signInWithPassword({ email, password: $<HTMLInputElement>('pass').value });
-  if (error || !data.user) { err.textContent = 'Kullanıcı adı ya da şifre hatalı.'; err.hidden = false; return; }
+  if (error || !data.user) {
+    // Gerçek hatayı da göster: "Invalid login credentials" dışındaki her şey kurulum sorunudur
+    const bad = !error || /invalid login credentials/i.test(error.message);
+    err.textContent = bad ? `Kullanıcı adı ya da şifre hatalı. (${email} denendi)` : `Giriş yapılamadı: ${error.message} (${email})`;
+    err.hidden = false;
+    return;
+  }
   await enter(data.user.email ?? '');
 });
 $('pwForm').addEventListener('submit', async (e) => {
