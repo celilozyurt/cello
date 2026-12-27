@@ -27,13 +27,10 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
       <h1 id="gateTitle" class="text-[26px]">Giriş yap</h1>
       <p id="gateText" class="mt-2 text-[14px] leading-relaxed text-mute"></p>
       <form id="loginForm" class="mt-6 grid gap-3" hidden>
-        <label class="grid gap-1.5 text-[13px] font-semibold">E-posta<input id="email" type="email" autocomplete="username" required class="field" /></label>
+        <label class="grid gap-1.5 text-[13px] font-semibold">Kullanıcı adı veya e-posta<input id="email" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required class="field" /></label>
         <label class="grid gap-1.5 text-[13px] font-semibold">Şifre<input id="pass" type="password" autocomplete="current-password" required class="field" /></label>
         <button type="submit" class="btn-accent mt-2 justify-center">Giriş yap</button>
-        <div class="flex flex-wrap justify-between gap-2">
-          <button id="forgot" type="button" class="text-[12.5px] font-semibold text-accent-ink hover:underline">Şifremi unuttum</button>
-          <button id="signup" type="button" class="text-[12.5px] font-semibold text-accent-ink hover:underline">Davet edildim, hesap oluştur</button>
-        </div>
+        <p class="text-[12px] text-mute">Şifreni unuttuysan site sahibinden yenisini iste.</p>
         <p id="loginErr" class="text-[13px] text-danger" hidden></p>
       </form>
       <!-- Davet ya da şifre sıfırlama linkiyle gelince: yeni şifre belirleme -->
@@ -101,17 +98,17 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
     <!-- Yöneticiler -->
     <main id="tabAdmins" hidden class="mx-auto max-w-[760px] px-4 py-8 sm:px-8">
       <h2 class="text-[26px]">Yöneticiler</h2>
-      <p class="mt-2 text-[14px] leading-relaxed text-mute">
-        Kişinin e-postasını, adını ve bir başlangıç şifresi yaz. Hesabı hemen açılır, e-posta gitmez;
-        şifreyi kişiye kendin iletirsin, o da girdikten sonra <b class="text-ink">Şifremi değiştir</b> ile kendi şifresini belirler.
-        O e-postayla zaten bir hesap varsa (örneğin Cellist üyesiyse) şifre gerekmez, doğrudan yönetici olur.
+      <p id="admIntro" class="mt-2 text-[14px] leading-relaxed text-mute">
+        Kullanıcı adı ve şifre belirleyip kişiyi ekle; hesabı anında açılır, e-posta gerekmez. Kişi panele
+        bu kullanıcı adı ve şifreyle girer. Şifresini unutursa listeden <b class="text-ink">Şifre belirle</b> ile yenilersin.
       </p>
-      <form id="admForm" class="mt-6 grid gap-2 rounded-2xl border border-line bg-surface p-3 sm:grid-cols-[2fr_1.2fr_1.4fr_auto]">
-        <input id="admEmail" type="email" required placeholder="E-posta" class="field min-w-0 !rounded-xl" aria-label="E-posta" />
-        <input id="admName" placeholder="Ad" maxlength="40" class="field min-w-0 !rounded-xl" aria-label="Ad" />
-        <input id="admPass" type="text" minlength="8" placeholder="Başlangıç şifresi" autocomplete="off" class="field min-w-0 !rounded-xl" aria-label="Başlangıç şifresi" />
+      <form id="admForm" class="mt-6 grid gap-2 rounded-2xl border border-line bg-surface p-3 sm:grid-cols-[1.4fr_1.2fr_1.4fr_auto]">
+        <input id="admEmail" required placeholder="Kullanıcı adı" autocapitalize="none" spellcheck="false" maxlength="60" class="field min-w-0 !rounded-xl" aria-label="Kullanıcı adı" />
+        <input id="admName" placeholder="Ad (örn. Hilal)" maxlength="40" class="field min-w-0 !rounded-xl" aria-label="Ad" />
+        <input id="admPass" type="text" placeholder="Şifre (en az 8)" autocomplete="off" class="field min-w-0 !rounded-xl" aria-label="Şifre" />
         <button type="submit" class="btn-accent justify-center">Ekle</button>
       </form>
+      <p id="admOnlyOwner" hidden class="mt-6 rounded-2xl border border-line bg-surface p-4 text-[13.5px] text-mute">Kullanıcı ekleme ve çıkarma site sahibine açık.</p>
       <div id="admList" class="mt-4 grid gap-2"></div>
 
       <!-- Kendi şifreni değiştir -->

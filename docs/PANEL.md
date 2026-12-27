@@ -73,3 +73,10 @@ Panel → **Yedek** sekmesinden `places.json` indirilebilir. Veritabanına ulaş
 
 Supabase ayarı (Authentication → Sign In / Providers → Email): **Allow new users to sign up** açık, **Confirm email** kapalı olmalı.
 Davetli olmayan biri hesap açsa bile hiçbir şeyi değiştiremez; yetkiyi `admins` tablosu belirler.
+
+## Kullanıcı adı + şifreyle kullanıcılar (04)
+
+`supabase/04-kullanicilar.sql` dosyasını SQL Editor'da bir kez çalıştır. Sonra panelde **Yöneticiler** sekmesinden
+kullanıcı adı, ad ve şifre yazıp **Ekle**'ye bas; hesap anında açılır, hiçbir e-posta gitmez. Kişi panele bu kullanıcı adı
+ve şifreyle girer. Şifresini unutursa listede **Şifre belirle** ile yenisini verirsin. Kullanıcı ekleme, çıkarma ve başkasının
+şifresini değiştirme yalnızca site sahibinde (ilk yönetici); diğer yöneticiler mekan, mühür, fotoğraf ve kategorilerde aynı yetkilere sahiptir.

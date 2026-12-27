@@ -130,6 +130,7 @@ function paintAccount() {
   try {
     const key = Object.keys(localStorage).find((k) => /^sb-.+-auth-token$/.test(k));
     if (key) email = JSON.parse(localStorage.getItem(key) ?? '{}')?.user?.email ?? '';
+    email = email.replace('@cellocation.local', '');
   } catch { /* oturum okunamazsa giriş düğmesi kalır */ }
   $('loginBtn').hidden = Boolean(email);
   $('acctBtn').hidden = !email;
