@@ -97,6 +97,7 @@ async function enter(email: string) {
   // Ana sayfadaki hesap menüsünden "Yöneticiler" ile gelindiyse o sekmeyi aç
   if (location.hash === '#admins') document.querySelector<HTMLButtonElement>('[data-tab="admins"]')?.click();
   if (location.hash === '#new') openEditor(null);
+  if (location.hash === '#password') { document.querySelector<HTMLButtonElement>('[data-tab="admins"]')?.click(); setTimeout(() => $('myPw').scrollIntoView({ behavior: 'smooth' }), 300); }
 }
 
 $('loginForm').addEventListener('submit', async (e) => {
@@ -460,12 +461,23 @@ async function loadAdmins() {
       /list_admins/.test(error.message) ? 'Bu bölüm için Supabase\'de 03-yoneticiler.sql dosyasının çalıştırılması gerekiyor.' : 'Liste okunamadı: ' + error.message));
     return;
   }
-  const me = (await sb.auth.getUser()).data.user?.id;
+  const meUser = (await sb.auth.getUser()).data.user;
+  const me = meUser?.id;
+  $('myEmail').textContent = meUser?.email ?? '';
   $('admList').replaceChildren(...(data as AdminRow[]).map((a) => el('div', { class: 'flex items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3' },
     el('span', { class: `grid size-9 shrink-0 place-items-center rounded-full font-display text-[14px] font-bold ${a.pending ? 'border border-dashed border-line-2 text-mute' : 'bg-accent text-white'}` }, (a.name || a.email)[0]!.toLocaleUpperCase('tr')),
     el('span', { class: 'min-w-0 flex-1' },
       el('span', { class: 'block truncate text-[14px] font-semibold text-ink' }, a.name || a.email.split('@')[0], a.user_id === me ? el('span', { class: 'ml-2 text-[12px] font-normal text-mute' }, '(sen)') : null),
       el('span', { class: 'block truncate text-[12.5px] text-mute' }, a.email, a.pending ? ' · davet bekliyor' : '')),
+    a.pending ? el('button', {
+      type: 'button', class: 'btn-sm', onclick: async () => {
+        const pw = prompt(`${a.email} için başlangıç şifresi (en az 8 karakter):`);
+        if (!pw) return;
+        if (pw.length < 8) return toast('Şifre en az 8 karakter olmalı', true);
+        try { await createAccount(a.email, pw); toast('Hesap açıldı, yönetici oldu. Şifreyi kişiye ilet.'); loadAdmins(); }
+        catch (err) { toast((err as Error).message, true); }
+      },
+    }, 'Hesabı aç') : null,
     a.user_id === me ? null : el('button', {
       type: 'button', class: 'btn-sm !border-danger/50 !text-danger', onclick: async () => {
         if (!confirm(`${a.email} ${a.pending ? 'daveti iptal edilsin' : 'yöneticilikten çıkarılsın'} mi?`)) return;
@@ -476,14 +488,42 @@ async function loadAdmins() {
       },
     }, a.pending ? 'İptal' : 'Çıkar'))));
 }
+/**
+ * Davetli kişinin hesabını senin belirlediğin şifreyle açar. Ayrı, oturum saklamayan bir bağlantı kullanır;
+ * böylece senin oturumun değişmez. Hesap açılınca veritabanı daveti görüp kişiyi kendiliğinden yönetici yapar.
+ */
+async function createAccount(email: string, password: string): Promise<void> {
+  const tmp = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'cello-tmp' } });
+  const { data, error } = await tmp.auth.signUp({ email, password });
+  if (error) throw new Error(/registered|exists/i.test(error.message) ? 'Bu e-postayla zaten hesap var. Kişi kendi şifresiyle girebilir.' : error.message);
+  if (!data.session) throw new Error('Hesap açıldı ama e-posta onayı bekliyor. Supabase → Authentication → Sign In / Providers → Email → "Confirm email" kapalı olmalı.');
+  await tmp.auth.signOut({ scope: 'local' });
+}
+
 $('admForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const email = $<HTMLInputElement>('admEmail').value.trim();
+  const pass = $<HTMLInputElement>('admPass').value;
   const { data, error } = await sb.rpc('add_admin', { p_email: email, p_name: $<HTMLInputElement>('admName').value.trim() });
   if (error) return toast('Eklenemedi: ' + error.message, true);
-  toast(data === 'eklendi' ? 'Yönetici eklendi' : 'Davet listesine eklendi');
+  if (data === 'davet') {
+    if (pass.length < 8) { toast('Hesabı yok: hesabını açmak için en az 8 karakterlik başlangıç şifresi yaz', true); loadAdmins(); return; }
+    try { await createAccount(email, pass); toast('Hesap açıldı, yönetici oldu. Şifreyi kişiye ilet.'); }
+    catch (err) { toast((err as Error).message, true); }
+  } else toast('Yönetici eklendi');
   ($('admForm') as HTMLFormElement).reset();
   loadAdmins();
+});
+
+// Kendi şifreni değiştir
+$('myPwForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const a = $<HTMLInputElement>('myPw1').value, b = $<HTMLInputElement>('myPw2').value;
+  if (a !== b) return toast('İki şifre aynı değil', true);
+  const { error } = await sb.auth.updateUser({ password: a });
+  if (error) return toast('Değiştirilemedi: ' + error.message, true);
+  ($('myPwForm') as HTMLFormElement).reset();
+  toast('Şifren değiştirildi');
 });
 
 // ---------- Yedek ----------
